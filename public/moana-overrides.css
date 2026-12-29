@@ -1,0 +1,449 @@
+/* Overrides to align ProxyHD with the Moana TV beta design language. */
+html.beta body,
+html.beta {
+  background: #000 !important;
+  color: #ededed;
+  font-family: "Inter", "Inter Variable", system-ui, sans-serif;
+}
+
+html.beta .site-header {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(1440px, calc(100vw - 32px));
+  height: 56px;
+  padding: 0 10px 0 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 90;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.05), 0 18px 50px -20px #000;
+  backdrop-filter: blur(18px) saturate(1.4);
+}
+
+html.beta .site-header.is-scrolled {
+  background: rgba(10, 10, 10, 0.94);
+}
+
+html.beta .wordmark {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: #fff;
+}
+
+html.beta .site-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 10px;
+}
+
+html.beta .site-nav a {
+  height: 34px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  color: rgba(236, 236, 241, 0.62);
+  font-size: 13px;
+  font-weight: 500;
+  transition: color 0.25s ease, background 0.25s ease;
+}
+
+html.beta .site-nav a:hover,
+html.beta .site-nav a.active {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+html.beta .search-trigger {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 12.5px;
+}
+
+html.beta .search-trigger kbd {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  padding: 2px 6px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+html.beta .lang-select {
+  height: 36px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #fff;
+  padding: 0 10px;
+}
+
+html.beta .hero {
+  position: relative;
+  min-height: min(88vh, 900px);
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  isolation: isolate;
+  background: #000;
+}
+
+html.beta .hero-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+}
+
+html.beta .hero-backdrop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(0.92) brightness(0.62);
+  transform: scale(1.05);
+  animation: moanaKenBurns 18s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+html.beta .hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(to top, #000 0%, rgba(0, 0, 0, 0.82) 10%, rgba(0, 0, 0, 0.35) 32%, transparent 62%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.86) 0%, rgba(0, 0, 0, 0.42) 38%, transparent 72%),
+    radial-gradient(120% 90% at 70% 35%, transparent 42%, rgba(0, 0, 0, 0.55) 100%);
+}
+
+html.beta .hero-content {
+  position: relative;
+  z-index: 2;
+  width: min(1440px, 100%);
+  margin: 0 auto;
+  padding: 0 48px 10vh;
+  max-width: 1440px;
+}
+
+html.beta .hero-content > * {
+  max-width: 720px;
+}
+
+html.beta .hero-content .kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  color: rgba(255, 255, 255, 0.74);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+html.beta .hero-title {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(48px, 7.4vw, 112px);
+  line-height: 0.92;
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  text-wrap: balance;
+  text-shadow: 0 16px 60px rgba(0, 0, 0, 0.55);
+}
+
+html.beta .hero-overview {
+  margin: 22px 0 0;
+  max-width: 60ch;
+  color: rgba(237, 237, 237, 0.72);
+  font-size: clamp(14px, 1.4vw, 16px);
+  line-height: 1.65;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+html.beta .hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  color: rgba(237, 237, 237, 0.64);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+html.beta .hero-meta span {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+html.beta .hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 26px;
+}
+
+html.beta .btn {
+  height: 42px;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+html.beta .btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+html.beta .btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+html.beta .btn-primary,
+html.beta .btn-brand {
+  background: #fff;
+  color: #000;
+  border-color: #fff;
+}
+
+html.beta .btn-primary:hover:not(:disabled),
+html.beta .btn-brand:hover:not(:disabled) {
+  background: #e4e4ea;
+}
+
+html.beta .btn-ghost {
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+html.beta .rows-section,
+html.beta .page-main {
+  background: #000;
+  padding-top: 28px;
+  padding-bottom: 64px;
+}
+
+html.beta .row-block {
+  margin: 0 0 34px;
+}
+
+html.beta .row-head {
+  padding: 0 48px;
+  margin-bottom: 6px;
+}
+
+html.beta .row-title {
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+html.beta .row-scroller {
+  position: relative;
+  padding: 0 48px;
+  margin: 0;
+}
+
+html.beta .row-track {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 12px 0 20px;
+  margin: -12px 0 -20px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+html.beta .row-track::-webkit-scrollbar {
+  display: none;
+}
+
+html.beta .row-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 8;
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #fff;
+  backdrop-filter: blur(14px);
+}
+
+html.beta .row-arrow.prev { left: 20px; }
+html.beta .row-arrow.next { right: 20px; }
+
+html.beta .card {
+  flex: 0 0 auto;
+  width: clamp(132px, 13.5vw, 190px);
+  scroll-snap-align: start;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html.beta .card:hover,
+html.beta .card:focus-visible {
+  transform: translateY(-6px);
+}
+
+html.beta .card-poster {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #131313;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+  isolation: isolate;
+}
+
+html.beta .card-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 1.1s cubic-bezier(0.22, 1, 0.36, 1), filter 0.7s ease;
+}
+
+html.beta .card:hover .card-poster img,
+html.beta .card:focus-visible .card-poster img {
+  transform: scale(1.07);
+  filter: brightness(1.08) saturate(1.1);
+}
+
+html.beta .card-poster::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.18) 42%, transparent 68%);
+  pointer-events: none;
+}
+
+html.beta .card-rating {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  backdrop-filter: blur(10px);
+}
+
+html.beta .card-overlay {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 2;
+  padding: 12px;
+  opacity: 1;
+  background: transparent;
+}
+
+html.beta .card-overview {
+  display: none;
+}
+
+html.beta .card-bottom {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 11px;
+}
+
+html.beta .card-title {
+  margin: 10px 0 0;
+  color: #ededed;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html.beta .card-sub {
+  margin: 4px 0 0;
+  color: #707070;
+  font-size: 11.5px;
+}
+
+html.beta .skeleton-card {
+  flex: 0 0 auto;
+  width: clamp(132px, 13.5vw, 190px);
+}
+
+html.beta .skeleton-poster {
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+}
+
+html.beta .site-footer {
+  display: none;
+}
+
+html.beta .mobile-nav {
+  background: rgba(0, 0, 0, 0.92);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(18px);
+}
+
+@media (max-width: 720px) {
+  html.beta .site-header {
+    top: 8px;
+    width: calc(100vw - 16px);
+    height: 52px;
+    padding: 0 8px 0 14px;
+  }
+  html.beta .site-nav {
+    display: none;
+  }
+  html.beta .hero {
+    min-height: 78vh;
+  }
+  html.beta .hero-content {
+    padding: 0 20px 64px;
+  }
+  html.beta .hero-title {
+    font-size: clamp(42px, 14vw, 72px);
+  }
+  html.beta .row-head,
+  html.beta .row-scroller {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  html.beta .row-arrow {
+    display: none;
+  }
+}
+
+@keyframes moanaKenBurns {
+  from { transform: scale(1.11); }
+  to { transform: scale(1.02); }
+}

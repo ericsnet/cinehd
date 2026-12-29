@@ -1,0 +1,893 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type { Episode, FileStatus, SourceItem, Title } from "@/lib/types";
+import { apiUrl } from "@/lib/utils";
+import {
+  readProgress,
+  removeProgress,
+  saveProgress,
+  saveSourcePref,
+  useLang,
+} from "@/lib/client";
+import { translate } from "@/lib/i18n";
+import { Icon } from "./Icon";
+
+interface HlsLevel {
+  height?: number;
+  bitrate?: number;
+  name?: string;
+}
+
+interface HlsErrorData {
+  fatal?: boolean;
+  type?: string;
+  details?: string;
+}
+
+interface HlsInstance {
+  loadSource(url: string): void;
+  attachMedia(video: HTMLVideoElement): void;
+  destroy(): void;
+  on(event: string, handler: (event: string, data: HlsErrorData) => void): void;
+  levels: HlsLevel[];
+  currentLevel: number;
+  nextLevel: number;
+  recoverMediaError(): void;
+  startLoad(): void;
+}
+
+interface HlsConstructor {
+  new (config?: Record<string, unknown>): HlsInstance;
+  isSupported(): boolean;
+  Events: { ERROR: string; MANIFEST_PARSED: string };
+}
+
+function loadHls(): Promise<HlsConstructor | null> {
+  if (typeof window === "undefined") return Promise.resolve(null);
+  const holder = window as Window & { Hls?: HlsConstructor };
+  if (holder.Hls) return Promise.resolve(holder.Hls);
+  return new Promise((resolve) => {
+    const script = document.createElement("script");
+    script.src = apiUrl("/vendor/hls.min.js");
+    script.async = true;
+    script.onload = () => resolve((window as Window & { Hls?: HlsConstructor }).Hls || null);
+    script.onerror = () => resolve(null);
+    document.head.appendChild(script);
+  });
+}
+
+function fmtTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  const total = Math.floor(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+export function PlayerClient({
+  type,
+  slug,
+  allowPopups = true,
+}: {
+  type: "movie" | "tv";
+  slug: string;
+  allowPopups?: boolean;
+}) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [lang] = useLang();
+  const t = (key: string) => translate(lang, key);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
+  const hlsRef = useRef<HlsInstance | null>(null);
+  const hideTimerRef = useRef<number>(0);
+  const lastSavedRef = useRef(0);
+  const embedTimeRef = useRef(0);
+  const embedDurationRef = useRef(0);
+  const failedSourcesRef = useRef<Set<string>>(new Set());
+
+  const season = Number(searchParams.get("s") || 1) || 1;
+  const episode = Number(searchParams.get("e") || 1) || 1;
+
+  const [failedTick, setFailedTick] = useState(0);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [playing, setPlaying] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [volume, setVolume] = useState(1);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [bufferedEnd, setBufferedEnd] = useState(0);
+  const [levels, setLevels] = useState<HlsLevel[]>([]);
+  const [level, setLevel] = useState(-1);
+  const [hint, setHint] = useState("");
+  const [sourceNotice, setSourceNotice] = useState("");
+  const [allFailed, setAllFailed] = useState(false);
+  const [nextCountdown, setNextCountdown] = useState<number | null>(null);
+  const [subsEnabled, setSubsEnabled] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [hoverRatio, setHoverRatio] = useState<number | null>(null);
+  const hintTimerRef = useRef<number>(0);
+
+  const titleQuery = useQuery<Title>({
+    queryKey: ["title", slug],
+    queryFn: async () => {
+      const response = await fetch(apiUrl(`/api/titles/${encodeURIComponent(slug)}`));
+      if (!response.ok) throw new Error("notfound");
+      return (await response.json()) as Title;
+    },
+  });
+
+  const filesQuery = useQuery<FileStatus>({
+    queryKey: ["files", slug],
+    queryFn: async () => {
+      const response = await fetch(apiUrl("/api/files/0"));
+      if (!response.ok) return { local: false, quality: null, langs: [], subs: [], downloading: false };
+      return (await response.json()) as FileStatus;
+    },
+  });
+
+  const title = titleQuery.data;
+
+  const sourcesQuery = useQuery<SourceItem[]>({
+    queryKey: ["sources", title?.tmdbId, type, season, episode],
+    queryFn: async () => {
+      if (!title) return [];
+      const params = new URLSearchParams({
+        tmdb: String(title.tmdbId),
+        type,
+      });
+      if (type === "tv") {
+        params.set("season", String(season));
+        params.set("episode", String(episode));
+      }
+      const response = await fetch(`${apiUrl("/api/sources")}?${params.toString()}`);
+      if (!response.ok) return [];
+      const data: unknown = await response.json();
+      return Array.isArray(data) ? (data as SourceItem[]) : [];
+    },
+    enabled: Boolean(title),
+  });
+
+  const episodesQuery = useQuery<{ episodes: Episode[] }>({
+    queryKey: ["season", slug, season],
+    queryFn: async () => {
+      const response = await fetch(apiUrl(`/api/titles/${encodeURIComponent(slug)}/season/${season}`));
+      if (!response.ok) return { episodes: [] };
+      return (await response.json()) as { episodes: Episode[] };
+    },
+    enabled: type === "tv" && Boolean(title),
+  });
+
+  const allSources = useMemo(
+    () => (sourcesQuery.data || []).filter((source) => source.url),
+    [sourcesQuery.data],
+  );
+  const availableSources = useMemo(
+    () => allSources.filter((source) => !failedSourcesRef.current.has(source.source)),
+    [allSources, failedTick],
+  );
+  const requestedSource = searchParams.get("source") || "";
+  const selectedSource = useMemo(() => {
+    if (!availableSources.length) return null;
+    const fromParam = availableSources.find((source) => source.source === requestedSource);
+    if (fromParam) return fromParam;
+    return availableSources[0];
+  }, [availableSources, requestedSource]);
+
+  const isEmbed = Boolean(selectedSource && /embed/i.test(selectedSource.kind || ""));
+  const party = searchParams.get("party") || "";
+  const embedUrl = useMemo(() => {
+    if (!selectedSource || !isEmbed) return "";
+    try {
+      const url = new URL(selectedSource.url);
+      if (party) url.searchParams.set("party", party.slice(0, 120));
+      url.searchParams.set("color", "c9f24d");
+      url.searchParams.set("autoplay", "1");
+      return url.toString();
+    } catch {
+      return selectedSource.url;
+    }
+  }, [selectedSource, isEmbed, party]);
+
+  const currentEpisode = episodesQuery.data?.episodes.find(
+    (item) => item.episodeNumber === episode,
+  );
+  const nextEpisode = episodesQuery.data?.episodes.find(
+    (item) => item.episodeNumber === episode + 1,
+  );
+
+  const flashHint = useCallback((text: string) => {
+    setHint(text);
+    window.clearTimeout(hintTimerRef.current);
+    hintTimerRef.current = window.setTimeout(() => setHint(""), 1200);
+  }, []);
+
+  const showControls = useCallback(() => {
+    setControlsVisible(true);
+    window.clearTimeout(hideTimerRef.current);
+    hideTimerRef.current = window.setTimeout(() => setControlsVisible(false), 3000);
+  }, []);
+
+  const saveNow = useCallback(
+    (force = false) => {
+      const video = videoRef.current;
+      if (!video || !title) return;
+      const now = Date.now();
+      if (!force && now - lastSavedRef.current < 5000) return;
+      if (!Number.isFinite(video.duration) || video.duration <= 0) return;
+      lastSavedRef.current = now;
+      saveProgress({
+        titleSlug: title.slug,
+        type: title.type,
+        titleName: title.title,
+        season: title.type === "tv" ? season : undefined,
+        episode: title.type === "tv" ? episode : undefined,
+        episodeName: currentEpisode?.name,
+        time: video.currentTime,
+        duration: video.duration,
+        updatedAt: now,
+      });
+    },
+    [title, season, episode, currentEpisode],
+  );
+
+  const markFailed = useCallback(
+    (sourceName: string) => {
+      if (!sourceName) return;
+      failedSourcesRef.current.add(sourceName);
+      setFailedTick((value) => value + 1);
+      setSourceNotice(t("sourceFailed"));
+      window.setTimeout(() => setSourceNotice(""), 2600);
+    },
+    [t],
+  );
+
+  const tryNextSource = useCallback(() => {
+    const current = selectedSource;
+    if (!current) return;
+    const remaining = allSources.filter(
+      (source) => !failedSourcesRef.current.has(source.source),
+    );
+    if (remaining.length <= 1 && remaining[0]?.source === current.source) {
+      failedSourcesRef.current.add(current.source);
+      setFailedTick((value) => value + 1);
+      setAllFailed(true);
+      return;
+    }
+    markFailed(current.source);
+  }, [allSources, markFailed, selectedSource, t]);
+
+  useEffect(() => {
+    setAllFailed(false);
+    setSourceNotice("");
+    failedSourcesRef.current = new Set();
+    setFailedTick((value) => value + 1);
+    return () => {
+      window.clearTimeout(hideTimerRef.current);
+      window.clearTimeout(hintTimerRef.current);
+    };
+  }, [slug, season, episode]);
+
+  useEffect(() => {
+    if (isEmbed) {
+      if (hlsRef.current) {
+        hlsRef.current.destroy();
+        hlsRef.current = null;
+      }
+      return;
+    }
+    const video = videoRef.current;
+    if (!video || !selectedSource) return;
+    let destroyed = false;
+    const cleanupHls = () => {
+      if (hlsRef.current) {
+        hlsRef.current.destroy();
+        hlsRef.current = null;
+      }
+    };
+    cleanupHls();
+
+    const url = selectedSource.url;
+    const isHls =
+      /\.m3u8(?:$|\?)/i.test(url) || /hls/i.test(selectedSource.kind || "");
+    saveSourcePref(slug, selectedSource.source);
+
+    const resume = () => {
+      const progress = readProgress()[slug];
+      if (!progress) return;
+      const sameEpisode =
+        title?.type !== "tv" ||
+        (progress.season === season && progress.episode === episode);
+      if (sameEpisode && progress.time > 5 && progress.time < (progress.duration || Infinity) - 10) {
+        try {
+          video.currentTime = progress.time;
+        } catch {}
+      }
+    };
+    video.addEventListener("loadedmetadata", resume, { once: true });
+
+    if (!isHls) {
+      video.src = url;
+      video.load();
+      void video.play().catch(() => {});
+      return () => {
+        destroyed = true;
+        video.removeEventListener("loadedmetadata", resume);
+        cleanupHls();
+        video.removeAttribute("src");
+        video.load();
+      };
+    }
+
+    let cancelled = false;
+    void (async () => {
+      const Hls = await loadHls();
+      if (cancelled || destroyed) return;
+      if (!Hls || !Hls.isSupported()) {
+        // Safari y algunos navegadores reproducen HLS de forma nativa.
+        video.src = url;
+        video.load();
+        void video.play().catch(() => {});
+        return;
+      }
+      const hls = new Hls({ enableWorker: true, lowLatencyMode: false });
+      hlsRef.current = hls;
+      hls.on(Hls.Events.ERROR, (_event, data) => {
+        if (!data.fatal) return;
+        if (data.type === "mediaError") {
+          try {
+            hls.recoverMediaError();
+            return;
+          } catch {}
+        }
+        tryNextSource();
+      });
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        setLevels(hls.levels || []);
+        void video.play().catch(() => {});
+      });
+      hls.loadSource(url);
+      hls.attachMedia(video);
+    })();
+
+    return () => {
+      cancelled = true;
+      destroyed = true;
+      video.removeEventListener("loadedmetadata", resume);
+      cleanupHls();
+      video.removeAttribute("src");
+      video.load();
+    };
+  }, [selectedSource, slug, season, episode, title?.type, tryNextSource, isEmbed]);
+
+  useEffect(() => {
+    if (!isEmbed) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== "https://vidarium.st") return;
+      const data = event.data as {
+        type?: string;
+        event?: string;
+        time?: number;
+        duration?: number;
+      } | null;
+      if (!data || data.type !== "vidarium") return;
+      const time = Number(data.time) || 0;
+      const duration = Number(data.duration) || 0;
+      if (duration > 0) embedDurationRef.current = duration;
+      if (time >= 0) embedTimeRef.current = time;
+      if (data.event === "play") {
+        setPlaying(true);
+        showControls();
+      } else if (data.event === "pause") {
+        setPlaying(false);
+      } else if (data.event === "time" || data.event === "seeked") {
+        setCurrentTime(time);
+        if (duration > 0) setDuration(duration);
+        if (title) {
+          const totalDuration = duration || embedDurationRef.current;
+          if (totalDuration > 0 && time >= totalDuration - 15) {
+            removeProgress(title.slug);
+          } else {
+            const now = Date.now();
+            if (now - lastSavedRef.current >= 5000) {
+              lastSavedRef.current = now;
+              saveProgress({
+                titleSlug: title.slug,
+                type: title.type,
+                titleName: title.title,
+                season: title.type === "tv" ? season : undefined,
+                episode: title.type === "tv" ? episode : undefined,
+                episodeName: currentEpisode?.name,
+                time,
+                duration: totalDuration,
+                updatedAt: now,
+              });
+            }
+          }
+        }
+      } else if (data.event === "ended") {
+        setPlaying(false);
+        if (title) removeProgress(title.slug);
+        if (type === "tv" && nextEpisode) setNextCountdown(8);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [isEmbed, title, season, episode, currentEpisode, nextEpisode, type, showControls]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const onTime = () => {
+      setCurrentTime(video.currentTime);
+      const end = video.buffered.length ? video.buffered.end(video.buffered.length - 1) : 0;
+      setBufferedEnd(end);
+      if (title && video.duration > 0 && video.currentTime >= video.duration - 15) {
+        removeProgress(title.slug);
+      } else if (Date.now() - lastSavedRef.current >= 5000) {
+        saveNow();
+      }
+    };
+    const onDuration = () => setDuration(video.duration || 0);
+    const onPlay = () => {
+      setPlaying(true);
+      showControls();
+    };
+    const onPause = () => {
+      setPlaying(false);
+      saveNow(true);
+    };
+    const onEnded = () => {
+      setPlaying(false);
+      if (title) removeProgress(title.slug);
+      if (type === "tv" && nextEpisode) setNextCountdown(8);
+      showControls();
+    };
+    const onVolume = () => {
+      setMuted(video.muted);
+      setVolume(video.volume);
+    };
+    video.addEventListener("timeupdate", onTime);
+    video.addEventListener("durationchange", onDuration);
+    video.addEventListener("loadedmetadata", onDuration);
+    video.addEventListener("play", onPlay);
+    video.addEventListener("pause", onPause);
+    video.addEventListener("ended", onEnded);
+    video.addEventListener("volumechange", onVolume);
+    return () => {
+      video.removeEventListener("timeupdate", onTime);
+      video.removeEventListener("durationchange", onDuration);
+      video.removeEventListener("loadedmetadata", onDuration);
+      video.removeEventListener("play", onPlay);
+      video.removeEventListener("pause", onPause);
+      video.removeEventListener("ended", onEnded);
+      video.removeEventListener("volumechange", onVolume);
+      saveNow(true);
+    };
+  }, [nextEpisode, saveNow, showControls, type, title]);
+
+  useEffect(() => {
+    if (nextCountdown === null) return;
+    if (nextCountdown <= 0) {
+      setNextCountdown(null);
+      if (nextEpisode) {
+        router.push(`/ver/tv/${slug}?s=${season}&e=${nextEpisode.episodeNumber}`);
+      }
+      return;
+    }
+    const timer = window.setTimeout(() => setNextCountdown((value) => (value === null ? null : value - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [nextCountdown, nextEpisode, router, season, slug]);
+
+  const togglePlay = useCallback(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.paused) void video.play().catch(() => {});
+    else video.pause();
+  }, []);
+
+  const seekBy = useCallback(
+    (delta: number) => {
+      const video = videoRef.current;
+      if (!video) return;
+      video.currentTime = Math.min(Math.max(0, video.currentTime + delta), video.duration || Infinity);
+      showControls();
+      flashHint(`${delta > 0 ? "+" : ""}${delta}s`);
+    },
+    [flashHint, showControls],
+  );
+
+  const changeVolume = useCallback(
+    (delta: number) => {
+      const video = videoRef.current;
+      if (!video) return;
+      video.volume = Math.min(1, Math.max(0, video.volume + delta));
+      video.muted = video.volume === 0;
+      showControls();
+    },
+    [showControls],
+  );
+
+  const toggleFullscreen = useCallback(async () => {
+    const shell = shellRef.current;
+    if (!shell) return;
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await shell.requestFullscreen();
+    } catch {}
+  }, []);
+
+  const toggleMute = useCallback(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.muted = !video.muted;
+    showControls();
+  }, [showControls]);
+
+  const toggleSubs = useCallback(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const tracks = video.textTracks;
+    const next = !subsEnabled;
+    for (let i = 0; i < tracks.length; i += 1) {
+      tracks[i].mode = next && i === 0 ? "showing" : "disabled";
+    }
+    setSubsEnabled(next);
+    flashHint(next ? "Subtítulos" : "Sin subtítulos");
+  }, [flashHint, subsEnabled]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+      if (event.key === " " || event.code === "Space") {
+        event.preventDefault();
+        togglePlay();
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        seekBy(-5);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        seekBy(5);
+      } else if (event.key.toLowerCase() === "j") {
+        seekBy(-10);
+      } else if (event.key.toLowerCase() === "l") {
+        seekBy(10);
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        changeVolume(0.05);
+      } else if (event.key === "ArrowDown") {
+        event.preventDefault();
+        changeVolume(-0.05);
+      } else if (event.key.toLowerCase() === "m") {
+        toggleMute();
+      } else if (event.key.toLowerCase() === "f") {
+        void toggleFullscreen();
+      } else if (event.key.toLowerCase() === "c") {
+        toggleSubs();
+      }
+      showControls();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [changeVolume, seekBy, showControls, toggleFullscreen, toggleMute, togglePlay, toggleSubs]);
+
+  useEffect(() => {
+    const onFs = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
+
+  const onProgressClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    const video = videoRef.current;
+    if (!video || !duration) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    video.currentTime = ratio * duration;
+    showControls();
+  };
+
+  if (titleQuery.isLoading) {
+    return (
+      <div className="player-shell">
+        <div className="player-stage">
+          <p className="mono">{t("loading")}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (titleQuery.isError || !title) {
+    return (
+      <div className="player-shell">
+        <div className="player-stage">
+          <div className="player-error">
+            <h2>{t("errorTitle")}</h2>
+            <p>{t("errorHint")}</p>
+            <Link href="/" className="btn btn-small">
+              {t("backHome")}
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const detailHref =
+    title.type === "movie" ? `/pelicula/${title.slug}` : `/serie/${title.slug}`;
+  const noSources = !sourcesQuery.isLoading && (allSources.length === 0 || allFailed);
+  const progressPct = duration > 0 ? (currentTime / duration) * 100 : 0;
+  const bufferPct = duration > 0 ? Math.min(100, (bufferedEnd / duration) * 100) : 0;
+
+  return (
+    <div
+      ref={shellRef}
+      className={`player-shell${controlsVisible ? "" : " controls-hidden"}`}
+      onMouseMove={showControls}
+      onTouchStart={showControls}
+    >
+      <div className="player-stage">
+        {noSources ? (
+          <div className="player-error">
+            <h2>{t("noSources")}</h2>
+            <p>{t("noSourcesHint")}</p>
+            <div style={{ display: "flex", justifyContent: "center", gap: 8, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="btn btn-small"
+                onClick={() => {
+                  failedSourcesRef.current = new Set();
+                  setFailedTick((value) => value + 1);
+                  setAllFailed(false);
+                  void sourcesQuery.refetch();
+                }}
+              >
+                {t("retry")}
+              </button>
+              <Link href={detailHref} className="btn btn-small">
+                {t("viewDetail")}
+              </Link>
+              <Link href={`/ver/${title.type}/${title.slug}/sala`} className="btn btn-small btn-ghost">
+                {t("watchParty")}
+              </Link>
+            </div>
+          </div>
+        ) : isEmbed && embedUrl ? (
+          <iframe
+            className="player-iframe"
+            src={embedUrl}
+            title={`Reproductor de ${title.title}`}
+            allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+            allowFullScreen
+            sandbox={`allow-scripts allow-same-origin allow-forms allow-presentation${allowPopups ? " allow-popups allow-popups-to-escape-sandbox" : ""}`}
+            referrerPolicy="origin"
+          />
+        ) : (
+          <video
+            ref={videoRef}
+            playsInline
+            autoPlay
+            preload="metadata"
+            onClick={togglePlay}
+            aria-label={`Reproductor de ${title.title}`}
+          />
+        )}
+
+        <div className="player-top">
+          <Link href={detailHref} aria-label={t("viewDetail")}>
+            <Icon name="arrowLeft" size={17} />
+            <span>{t("viewDetail")}</span>
+          </Link>
+          <span className="player-title">
+            {title.title}
+            {type === "tv" ? ` · T${season} E${episode}` : ""}
+          </span>
+          <span className="player-spacer" />
+          <Link
+            href={`/ver/${title.type}/${title.slug}/sala${party ? `?party=${encodeURIComponent(party)}` : ""}`}
+            className="player-top-link"
+          >
+            <Icon name="user" size={15} />
+            <span>{t("watchParty")}</span>
+          </Link>
+          <button
+            type="button"
+            className="player-top-link"
+            onClick={() => {
+              if (title) removeProgress(title.slug);
+              router.push(detailHref);
+            }}
+          >
+            <Icon name="close" size={15} />
+            <span>{t("stopWatching")}</span>
+          </button>
+          {selectedSource && !isEmbed ? (
+            <a
+              href={selectedSource.url}
+              download
+              aria-label={t("downloadBrowser")}
+              title={t("downloadBrowser")}
+            >
+              <Icon name="download" size={16} />
+              <span>{t("download")}</span>
+            </a>
+          ) : null}
+        </div>
+
+        {sourceNotice ? (
+          <div className="player-hint visible" role="status" style={{ top: "22%" }}>
+            {sourceNotice}
+          </div>
+        ) : null}
+        {hint ? (
+          <div className="player-hint visible" role="status">
+            {hint}
+          </div>
+        ) : null}
+        <span aria-live="polite" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
+          {playing ? "Reproduciendo" : "En pausa"} · {fmtTime(currentTime)} de {fmtTime(duration)}
+        </span>
+
+        {nextCountdown !== null && nextEpisode ? (
+          <div className="player-next" role="status">
+            <span style={{ fontSize: 13 }}>
+              {t("nextEpisode")} <strong>{nextCountdown}s</strong>
+            </span>
+            <div style={{ display: "flex", gap: 6 }}>
+              <button
+                type="button"
+                className="btn btn-small btn-primary"
+                onClick={() =>
+                  router.push(`/ver/tv/${slug}?s=${season}&e=${nextEpisode.episodeNumber}`)
+                }
+              >
+                {t("play")}
+              </button>
+              <button
+                type="button"
+                className="btn btn-small"
+                onClick={() => setNextCountdown(null)}
+              >
+                {t("cancel")}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {!noSources && !isEmbed ? (
+          <div className="player-controls">
+            <div
+              className="player-progress"
+              role="slider"
+              aria-label="Progreso"
+              aria-valuemin={0}
+              aria-valuemax={Math.round(duration)}
+              aria-valuenow={Math.round(currentTime)}
+              onClick={onProgressClick}
+              onMouseMove={(event) => {
+                const rect = event.currentTarget.getBoundingClientRect();
+                setHoverRatio(Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)));
+              }}
+              onMouseLeave={() => setHoverRatio(null)}
+            >
+              <span className="player-buffer" style={{ width: `${bufferPct}%` }} />
+              <span className="player-played" style={{ width: `${progressPct}%` }} />
+              <span className="player-progress-thumb" style={{ left: `${progressPct}%` }} />
+              {hoverRatio !== null ? (
+                <>
+                  <span
+                    className="player-hover-time"
+                    style={{ left: `${hoverRatio * 100}%` }}
+                  >
+                    {fmtTime(hoverRatio * duration)}
+                  </span>
+                  <span
+                    className="player-progress-thumb"
+                    style={{ left: `${hoverRatio * 100}%`, opacity: 1 }}
+                  />
+                </>
+              ) : null}
+            </div>
+            <div className="player-buttons">
+              <button
+                type="button"
+                className="player-btn"
+                onClick={togglePlay}
+                aria-label={playing ? "Pausa" : "Reproducir"}
+              >
+                <Icon name={playing ? "pause" : "play"} size={17} />
+              </button>
+              <button
+                type="button"
+                className="player-btn"
+                onClick={() => seekBy(-10)}
+                aria-label="Retroceder 10 segundos"
+              >
+                <Icon name="arrowLeft" size={16} />
+              </button>
+              <button
+                type="button"
+                className="player-btn"
+                onClick={() => seekBy(10)}
+                aria-label="Avanzar 10 segundos"
+              >
+                <Icon name="arrowRight" size={16} />
+              </button>
+              <span className="player-time">
+                {fmtTime(currentTime)} / {fmtTime(duration)}
+              </span>
+              <span className="player-spacer" />
+              <select
+                className="lang-select"
+                value={level}
+                onChange={(event) => {
+                  const value = Number(event.target.value);
+                  setLevel(value);
+                  if (hlsRef.current) hlsRef.current.currentLevel = value;
+                }}
+                aria-label="Calidad"
+                style={{ display: levels.length ? "block" : "none" }}
+              >
+                <option value={-1}>Auto</option>
+                {levels.map((item, index) => (
+                  <option key={index} value={index}>
+                    {item.height ? `${item.height}p` : `${Math.round((item.bitrate || 0) / 1000)} kbps`}
+                  </option>
+                ))}
+              </select>
+              <button type="button" className="player-btn" onClick={toggleMute} aria-label="Silenciar">
+                <Icon name={muted ? "mute" : "volume"} size={16} />
+              </button>
+              <input
+                className="player-volume"
+                type="range"
+                min={0}
+                max={1}
+                step={0.02}
+                value={muted ? 0 : volume}
+                onChange={(event) => {
+                  const video = videoRef.current;
+                  if (!video) return;
+                  video.volume = Number(event.target.value);
+                  video.muted = video.volume === 0;
+                }}
+                aria-label="Volumen"
+              />
+              <button
+                type="button"
+                className="player-btn"
+                onClick={toggleSubs}
+                aria-label="Subtítulos"
+              >
+                <Icon name="captions" size={16} />
+              </button>
+              <Link
+                href={`/ver/${title.type}/${title.slug}/sala`}
+                className="player-btn wide"
+                title={t("watchParty")}
+              >
+                <Icon name="user" size={15} />
+                <span>{t("watchParty")}</span>
+              </Link>
+              <button
+                type="button"
+                className="player-btn"
+                onClick={() => void toggleFullscreen()}
+                aria-label="Pantalla completa"
+              >
+                <Icon name={fullscreen ? "fullscreenExit" : "fullscreen"} size={16} />
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </div>
+      <span className="sr-only" style={{ display: "none" }}>{t("shortcuts")}</span>
+    </div>
+  );
+}
