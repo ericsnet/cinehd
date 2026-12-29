@@ -114,6 +114,12 @@ interface TmdbCredits {
     character?: string;
     profile_path?: string | null;
   }>;
+  crew?: Array<{
+    id: number;
+    name?: string;
+    job?: string;
+    department?: string;
+  }>;
 }
 
 interface TmdbVideo {
@@ -156,6 +162,20 @@ interface TmdbTitleDetail extends TmdbListItem {
   videos?: { results?: TmdbVideo[] };
   seasons?: TmdbSeasonSummary[];
   number_of_seasons?: number;
+  number_of_episodes?: number;
+  episode_run_time?: number[];
+  last_air_date?: string;
+  status?: string;
+  networks?: Array<{ id: number; name: string }>;
+  production_companies?: Array<{ id: number; name: string }>;
+  production_countries?: Array<{ iso_3166_1?: string; name?: string }>;
+  spoken_languages?: Array<{ english_name?: string; name?: string }>;
+  budget?: number;
+  revenue?: number;
+  original_language?: string;
+  homepage?: string;
+  created_by?: Array<{ name?: string }>;
+  belongs_to_collection?: { id: number; name: string; poster_path?: string | null; backdrop_path?: string | null } | null;
 }
 
 interface TmdbPersonDetail {
@@ -352,7 +372,7 @@ export async function tmdbSearch(query: string): Promise<Title[]> {
 
 export async function tmdbHydrateTitle(title: Title): Promise<Title> {
   if (!tmdbConfigured() || title.demo) return title;
-  if (title.cast.length > 0 && title.imdbId && (title.type === "movie" || title.seasons) && title.trailerKey) {
+  if (title.cast.length > 0 && title.imdbId && (title.type === "movie" || title.seasons) && title.trailerKey && title.status) {
     return title;
   }
   const isTv = title.type === "tv";
@@ -385,6 +405,12 @@ export async function tmdbHydrateTitle(title: Title): Promise<Title> {
   const trailer = (detail.videos?.results || []).find(
     (video) => video.site === "YouTube" && video.type === "Trailer",
   );
+  const crew = detail.credits?.crew || [];
+  const directors = crew.filter((person) => person.job === "Director").map((person) => person.name).filter((name): name is string => Boolean(name));
+  const writers = crew
+    .filter((person) => ["Writer", "Screenplay", "Story"].includes(String(person.job || "")))
+    .map((person) => person.name)
+    .filter((name): name is string => Boolean(name));
   const merged: Title = {
     ...title,
     title: titleOf(detail) || title.title,
@@ -406,6 +432,36 @@ export async function tmdbHydrateTitle(title: Title): Promise<Title> {
     imdbId: detail.external_ids?.imdb_id || detail.imdb_id || title.imdbId,
     trailerSlug: trailer?.key ? title.slug : undefined,
     trailerKey: trailer?.key || title.trailerKey,
+    status: detail.status || title.status,
+    lastAirDate: detail.last_air_date || title.lastAirDate,
+    numberOfSeasons: detail.number_of_seasons || title.numberOfSeasons,
+    numberOfEpisodes: detail.number_of_episodes || title.numberOfEpisodes,
+    episodeRuntime: detail.episode_run_time?.length ? detail.episode_run_time : title.episodeRuntime,
+    networks: detail.networks?.length ? detail.networks : title.networks,
+    productionCompanies: detail.production_companies?.length ? detail.production_companies : title.productionCompanies,
+    productionCountries: detail.production_countries?.length
+      ? detail.production_countries.map((country) => country.name || country.iso_3166_1 || "").filter(Boolean)
+      : title.productionCountries,
+    spokenLanguages: detail.spoken_languages?.length
+      ? detail.spoken_languages.map((language) => language.english_name || language.name || "").filter(Boolean)
+      : title.spokenLanguages,
+    budget: detail.budget || title.budget,
+    revenue: detail.revenue || title.revenue,
+    originalLanguage: detail.original_language || title.originalLanguage,
+    homepage: detail.homepage || title.homepage,
+    createdBy: detail.created_by?.length
+      ? detail.created_by.map((person) => person.name || "").filter(Boolean)
+      : title.createdBy,
+    directors: directors.length ? directors : title.directors,
+    writers: writers.length ? writers : title.writers,
+    collection: detail.belongs_to_collection
+      ? {
+          id: detail.belongs_to_collection.id,
+          name: detail.belongs_to_collection.name,
+          posterPath: detail.belongs_to_collection.poster_path || null,
+          backdropPath: detail.belongs_to_collection.backdrop_path || null,
+        }
+      : title.collection,
     updatedAt: Date.now(),
   };
   return upsertTitle(merged);

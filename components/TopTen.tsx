@@ -4,11 +4,15 @@ import { useState, type CSSProperties } from "react";
 import Link from "next/link";
 import type { TitleSummary } from "@/lib/types";
 import { imgSrcSet, mediaUrl } from "@/lib/utils";
+import { useWatchlist } from "@/lib/client";
+import { Icon } from "./Icon";
 
 export function TopTen({ items }: { items: TitleSummary[] }) {
   if (!items.length) return null;
   const top = items.slice(0, 10);
-  const [active, setActive] = useState(Math.floor((top.length - 1) / 2));
+  const [active, setActive] = useState<number | null>(null);
+  const watchlist = useWatchlist();
+  const activeItem = active === null ? null : top[active];
   return (
     <section className="b-section page-max page-x w-full" aria-label="Top 10 titles this week">
       <div className="b-head">
@@ -24,7 +28,7 @@ export function TopTen({ items }: { items: TitleSummary[] }) {
         data-deal="true"
         style={{ "--gaps": top.length - 1, "--at": 0, "--mid": (top.length - 1) / 2 } as CSSProperties}
       >
-        <div className="hand-turn no-scrollbar">
+        <div className="hand-turn no-scrollbar" onMouseLeave={() => setActive(null)}>
           <div className="hand-track">
             <ol className="hand-cards">
               {top.map((item, index) => {
@@ -69,6 +73,24 @@ export function TopTen({ items }: { items: TitleSummary[] }) {
             </ol>
           </div>
         </div>
+      </div>
+      <div className={`mt-5 flex flex-wrap items-center justify-center gap-2 transition-all duration-300 ${activeItem ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-2 opacity-0"}`}>
+        {activeItem ? (
+          <>
+            <Link href={activeItem.type === "movie" ? `/pelicula/${activeItem.slug}` : `/serie/${activeItem.slug}`} className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-[13px] font-semibold text-black transition-colors hover:bg-white/90">
+              <Icon name="play" size={15} />
+              Ver
+            </Link>
+            <button type="button" onClick={() => watchlist.toggle(activeItem.slug)} className="inline-flex h-10 items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-4 text-[13px] text-white/80 transition-colors hover:bg-white/15 hover:text-white">
+              <Icon name={watchlist.has(activeItem.slug) ? "check" : "plus"} size={15} />
+              {watchlist.has(activeItem.slug) ? "En mi lista" : "Añadir a la lista"}
+            </button>
+            <Link href={activeItem.type === "movie" ? `/pelicula/${activeItem.slug}` : `/serie/${activeItem.slug}`} className="inline-flex h-10 items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-4 text-[13px] text-white/80 transition-colors hover:bg-white/15 hover:text-white">
+              <Icon name="info" size={15} />
+              Detalles
+            </Link>
+          </>
+        ) : null}
       </div>
     </section>
   );

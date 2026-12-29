@@ -82,6 +82,7 @@ export function HomeClient() {
                 title={`Tráiler de ${hero.title}`}
                 allow="autoplay; encrypted-media; picture-in-picture"
                 allowFullScreen
+                referrerPolicy="origin"
                 tabIndex={-1}
                 style={{ position: "absolute", top: "50%", left: "50%", width: "100%", height: "56.25vw", minHeight: "100%", transform: "translate(-50%, -50%)", border: 0, pointerEvents: "none" }}
               />

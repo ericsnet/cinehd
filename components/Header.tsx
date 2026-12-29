@@ -26,6 +26,7 @@ export function Header() {
   const [lang, setLang] = useLang();
   const [scrolled, setScrolled] = useState(false);
   const [indicator, setIndicator] = useState({ left: 0, width: 73 });
+  const [hoveredHref, setHoveredHref] = useState<string | null>(null);
   const navRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const t = (key: string) => translate(lang, key);
 
@@ -46,8 +47,11 @@ export function Header() {
   };
 
   useEffect(() => {
-    const active = NAV.find((item) => isActive(item.href)) || NAV[0];
-    const id = window.requestAnimationFrame(() => placeIndicator(active.href));
+    const active = NAV.find((item) => isActive(item.href));
+    const id = window.requestAnimationFrame(() => {
+      if (active) placeIndicator(active.href);
+      else setIndicator({ left: 0, width: 0 });
+    });
     return () => window.cancelAnimationFrame(id);
   }, [pathname, lang]);
 
@@ -66,8 +70,10 @@ export function Header() {
             aria-label="Main"
             className="hidden lg:block"
             onMouseLeave={() => {
-              const active = NAV.find((item) => isActive(item.href)) || NAV[0];
-              placeIndicator(active.href);
+              setHoveredHref(null);
+              const active = NAV.find((item) => isActive(item.href));
+              if (active) placeIndicator(active.href);
+              else setIndicator({ left: 0, width: 0 });
             }}
           >
             <div className="b-links">
@@ -81,7 +87,10 @@ export function Header() {
                 }}
               />
               {NAV.map((item) => (
-                <div key={item.href} data-active={isActive(item.href) ? "true" : "false"}>
+                <div
+                  key={item.href}
+                  data-active={hoveredHref === item.href || (!hoveredHref && isActive(item.href)) ? "true" : "false"}
+                >
                   <button
                     ref={(el) => {
                       navRefs.current[item.href] = el;
@@ -89,12 +98,14 @@ export function Header() {
                     type="button"
                     aria-current={isActive(item.href) ? "page" : undefined}
                     onMouseEnter={(event) => {
+                      setHoveredHref(item.href);
                       setIndicator({
                         left: event.currentTarget.offsetLeft,
                         width: event.currentTarget.offsetWidth,
                       });
                     }}
                     onFocus={(event) => {
+                      setHoveredHref(item.href);
                       setIndicator({
                         left: event.currentTarget.offsetLeft,
                         width: event.currentTarget.offsetWidth,

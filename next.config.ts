@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
   async headers() {
     const securityHeaders = [
       { key: "X-Frame-Options", value: "DENY" },
-      { key: "Content-Security-Policy", value: "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com; frame-ancestors 'none'" },
+      { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
     ];
     return [
       { source: "/peliculas/:path*", headers: securityHeaders },
