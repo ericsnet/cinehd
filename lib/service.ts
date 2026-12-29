@@ -88,18 +88,30 @@ export async function getHome(lang = "es"): Promise<HomePayload> {
     { id: "top_rated", title: lang === "en" ? "Top rated" : "Mejor valoradas", items: topRated },
     { id: "upcoming", title: lang === "en" ? "Upcoming" : "Próximos estrenos", items: upcoming },
   ];
-  const heroPool = [...trending, ...popular];
-  let hero =
-    heroPool.find((item) => item.backdropPath || item.demo) ||
-    heroPool[0] ||
-    allTitles()[0] ||
-    null;
-  if (hero && tmdbConfigured()) {
-    try {
-      hero = await tmdbHydrateTitle(hero);
-    } catch {}
+  const seenHeroes = new Set<string>();
+  const heroPool = [...trending, ...popular, ...topRated]
+    .filter((item) => item.backdropPath || item.demo)
+    .filter((item) => {
+      const key = `${item.type}-${item.id}`;
+      if (seenHeroes.has(key)) return false;
+      seenHeroes.add(key);
+      return true;
+    })
+    .slice(0, 6);
+  let heroes = heroPool.length ? heroPool : allTitles().slice(0, 6);
+  if (tmdbConfigured()) {
+    heroes = await Promise.all(
+      heroes.map(async (item) => {
+        try {
+          return await tmdbHydrateTitle(item);
+        } catch {
+          return item;
+        }
+      }),
+    );
   }
-  return { hero, rows, language: lang };
+  const hero = heroes[0] || null;
+  return { hero, heroes, rows, language: lang };
 }
 
 export async function getTitleBySlug(slug: string): Promise<Title | null> {

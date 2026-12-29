@@ -69,6 +69,7 @@ export interface HomeRow {
 
 export interface HomePayload {
   hero: Title | null;
+  heroes?: Title[];
   rows: HomeRow[];
   language: string;
 }

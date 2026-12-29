@@ -1,4 +1,6 @@
-import type { CSSProperties } from "react";
+"use client";
+
+import { useState, type CSSProperties } from "react";
 import Link from "next/link";
 import type { TitleSummary } from "@/lib/types";
 import { imgSrcSet, mediaUrl } from "@/lib/utils";
@@ -6,6 +8,7 @@ import { imgSrcSet, mediaUrl } from "@/lib/utils";
 export function TopTen({ items }: { items: TitleSummary[] }) {
   if (!items.length) return null;
   const top = items.slice(0, 10);
+  const [active, setActive] = useState(Math.floor((top.length - 1) / 2));
   return (
     <section className="b-section page-max page-x w-full" aria-label="Top 10 titles this week">
       <div className="b-head">
@@ -34,8 +37,9 @@ export function TopTen({ items }: { items: TitleSummary[] }) {
                   <li
                     key={`${item.type}-${item.id}`}
                     className="hand-card"
-                    data-on="true"
-                    style={{ "--i": index, "--side": side, zIndex: 10 - index } as CSSProperties}
+                    data-on={active === index ? "true" : undefined}
+                    onMouseEnter={() => setActive(index)}
+                    style={{ "--i": index, "--side": side, zIndex: active === index ? 30 : 10 - index } as CSSProperties}
                   >
                     <Link className="hand-key" href={href} aria-label={`${index + 1}. ${item.title}`}>
                       <span className="hand-lift">

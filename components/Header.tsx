@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
 import { useUiStore } from "@/lib/ui";
 import { useLang } from "@/lib/client";
@@ -25,7 +25,8 @@ export function Header() {
   const setSearchOpen = useUiStore((state) => state.setSearchOpen);
   const [lang, setLang] = useLang();
   const [scrolled, setScrolled] = useState(false);
-  const [navShift, setNavShift] = useState(0);
+  const [indicator, setIndicator] = useState({ left: 0, width: 73 });
+  const navRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const t = (key: string) => translate(lang, key);
 
   useEffect(() => {
@@ -37,6 +38,18 @@ export function Header() {
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+
+  const placeIndicator = (href: string) => {
+    const el = navRefs.current[href];
+    if (!el) return;
+    setIndicator({ left: el.offsetLeft, width: el.offsetWidth });
+  };
+
+  useEffect(() => {
+    const active = NAV.find((item) => isActive(item.href)) || NAV[0];
+    const id = window.requestAnimationFrame(() => placeIndicator(active.href));
+    return () => window.cancelAnimationFrame(id);
+  }, [pathname, lang]);
 
   return (
     <>
@@ -52,28 +65,41 @@ export function Header() {
           <nav
             aria-label="Main"
             className="hidden lg:block"
-            onPointerMove={(event) => {
-              const rect = event.currentTarget.getBoundingClientRect();
-              const relative = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-              setNavShift(Math.max(-1, Math.min(1, relative)) * 18);
+            onMouseLeave={() => {
+              const active = NAV.find((item) => isActive(item.href)) || NAV[0];
+              placeIndicator(active.href);
             }}
-            onPointerLeave={() => setNavShift(0)}
           >
-            <div className="b-links" style={{ transform: `translateX(${navShift.toFixed(1)}px)` }}>
+            <div className="b-links">
               <span
                 aria-hidden="true"
                 className="seg-indicator seg-pill"
                 style={{
-                  transform: `translate(${Math.max(0, NAV.findIndex((item) => isActive(item.href))) * 86}px, 0px)`,
-                  width: 73,
+                  transform: `translate(${indicator.left}px, 0px)`,
+                  width: indicator.width,
                   height: 40,
                 }}
               />
               {NAV.map((item) => (
                 <div key={item.href} data-active={isActive(item.href) ? "true" : "false"}>
                   <button
+                    ref={(el) => {
+                      navRefs.current[item.href] = el;
+                    }}
                     type="button"
                     aria-current={isActive(item.href) ? "page" : undefined}
+                    onMouseEnter={(event) => {
+                      setIndicator({
+                        left: event.currentTarget.offsetLeft,
+                        width: event.currentTarget.offsetWidth,
+                      });
+                    }}
+                    onFocus={(event) => {
+                      setIndicator({
+                        left: event.currentTarget.offsetLeft,
+                        width: event.currentTarget.offsetWidth,
+                      });
+                    }}
                     onClick={() => router.push(item.href)}
                   >
                     {t(item.key)}

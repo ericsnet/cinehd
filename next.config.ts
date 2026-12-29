@@ -7,14 +7,13 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   async headers() {
+    const securityHeaders = [
+      { key: "X-Frame-Options", value: "DENY" },
+      { key: "Content-Security-Policy", value: "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com; frame-ancestors 'none'" },
+    ];
     return [
-      {
-        source: "/(.*)",
-        headers: [
-          { key: "X-Frame-Options", value: "DENY" },
-          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
-        ],
-      },
+      { source: "/peliculas/:path*", headers: securityHeaders },
+      { source: "/:path*", headers: securityHeaders },
     ];
   },
 };

@@ -23,15 +23,32 @@ export function HomeClient() {
       return (await response.json()) as HomePayload;
     },
   });
+  const heroes = (data?.heroes?.length ? data.heroes : data?.hero ? [data.hero] : []);
+  const [slideIndex, setSlideIndex] = useState(0);
   const [showTrailer, setShowTrailer] = useState(false);
-  const trailerKey = data?.hero?.trailerKey || "";
+  const [paused, setPaused] = useState(false);
+  const hero = heroes.length ? heroes[slideIndex % heroes.length] : null;
+  const trailerKey = hero?.trailerKey || "";
+
+  useEffect(() => {
+    if (!heroes.length) return;
+    setSlideIndex((index) => index % heroes.length);
+  }, [heroes.length]);
 
   useEffect(() => {
     setShowTrailer(false);
     if (!trailerKey) return;
     const timer = window.setTimeout(() => setShowTrailer(true), 2500);
     return () => window.clearTimeout(timer);
-  }, [trailerKey]);
+  }, [trailerKey, slideIndex]);
+
+  useEffect(() => {
+    if (!heroes.length || paused) return;
+    const timer = window.setTimeout(() => {
+      setSlideIndex((index) => (index + 1) % heroes.length);
+    }, 12000);
+    return () => window.clearTimeout(timer);
+  }, [heroes.length, slideIndex, paused]);
 
   if (isError) {
     return (
@@ -49,7 +66,6 @@ export function HomeClient() {
     );
   }
 
-  const hero = data?.hero || null;
   const heroHref = hero
     ? `/${hero.type === "movie" ? "pelicula" : "serie"}/${hero.slug}?select=1`
     : "/buscar";
@@ -88,9 +104,14 @@ export function HomeClient() {
 
           <div className="screen-corner">
             <div role="group" aria-label="Slideshow" className="caps">
-              <button type="button" className="cap" aria-label="Pause the slideshow">
-                <Icon name="pause" size={16} />
-                <span className="tip" aria-hidden="true">Pause</span>
+              <button
+                type="button"
+                className="cap"
+                aria-label={paused ? "Play the slideshow" : "Pause the slideshow"}
+                onClick={() => setPaused((value) => !value)}
+              >
+                <Icon name={paused ? "play" : "pause"} size={16} />
+                <span className="tip" aria-hidden="true">{paused ? "Play" : "Pause"}</span>
               </button>
             </div>
           </div>
