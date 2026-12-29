@@ -18,43 +18,47 @@ export function Row({
   const scroll = (direction: 1 | -1) => {
     const track = trackRef.current;
     if (!track) return;
-    track.scrollBy({ left: direction * Math.max(320, track.clientWidth * 0.8), behavior: "smooth" });
+    track.scrollBy({ left: direction * Math.max(320, track.clientWidth * 0.75), behavior: "smooth" });
   };
   return (
-    <section className="row-block" aria-label={title}>
-      <div className="row-head">
-        <h2 className="row-title">{title}</h2>
-      </div>
-      <div className="row-scroller">
-        <button
-          type="button"
-          className="row-arrow prev"
-          onClick={() => scroll(-1)}
-          aria-label={`Anterior en ${title}`}
-        >
-          <Icon name="chevronLeft" size={17} />
-        </button>
-        <div className="row-track" ref={trackRef}>
-          {loading
-            ? Array.from({ length: 8 }).map((_, index) => (
-                <div className="skeleton-card" key={index} aria-hidden="true">
-                  <div className="skeleton skeleton-poster" />
-                  <div className="skeleton skeleton-line" style={{ width: "82%" }} />
-                  <div className="skeleton skeleton-line" style={{ width: "48%" }} />
-                </div>
-              ))
-            : items.map((item, index) => (
-                <TitleCard key={`${item.type}-${item.id}`} item={item} priority={index < 3} />
-              ))}
+    <section className="mx-auto max-w-[1200px]" aria-label={title}>
+      <div className="mb-3 flex items-center justify-between px-4">
+        <h3 className="text-[15px] font-semibold text-white/70">{title}</h3>
+        <div className="flex items-center gap-2">
+          <div className="flex gap-1">
+            <button
+              type="button"
+              onClick={() => scroll(-1)}
+              aria-label={`Anterior en ${title}`}
+              className="flex h-7 w-7 items-center justify-center rounded-md bg-white/[0.06] text-white/40 transition-colors hover:bg-white/10 hover:text-white/70"
+            >
+              <Icon name="chevronLeft" size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={() => scroll(1)}
+              aria-label={`Siguiente en ${title}`}
+              className="flex h-7 w-7 items-center justify-center rounded-md bg-white/[0.06] text-white/40 transition-colors hover:bg-white/10 hover:text-white/70"
+            >
+              <Icon name="chevronRight" size={14} />
+            </button>
+          </div>
         </div>
-        <button
-          type="button"
-          className="row-arrow next"
-          onClick={() => scroll(1)}
-          aria-label={`Siguiente en ${title}`}
-        >
-          <Icon name="chevronRight" size={17} />
-        </button>
+      </div>
+      <div ref={trackRef} className="catalog-track scrollbar-hide flex gap-3 overflow-x-auto px-4 pb-2">
+        {loading
+          ? Array.from({ length: 8 }).map((_, index) => (
+              <div
+                key={index}
+                aria-hidden="true"
+                className="aspect-[2/3] w-[140px] flex-shrink-0 animate-pulse rounded-lg bg-white/[0.04]"
+              />
+            ))
+          : items.map((item, index) => (
+              <div key={`${item.type}-${item.id}`} className="w-[140px] flex-shrink-0 sm:w-[150px]">
+                <TitleCard item={item} priority={index < 4} />
+              </div>
+            ))}
       </div>
     </section>
   );
