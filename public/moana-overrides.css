@@ -89,7 +89,8 @@ html.beta .lang-select {
 
 html.beta .hero {
   position: relative;
-  min-height: min(88vh, 900px);
+  height: 75vh;
+  min-height: 520px;
   display: flex;
   align-items: flex-end;
   overflow: hidden;
@@ -127,14 +128,14 @@ html.beta .hero::after {
 html.beta .hero-content {
   position: relative;
   z-index: 2;
-  width: min(1440px, 100%);
+  width: 100%;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 0 48px 10vh;
-  max-width: 1440px;
+  padding: 0 32px 56px;
 }
 
 html.beta .hero-content > * {
-  max-width: 720px;
+  max-width: 620px;
 }
 
 html.beta .hero-content .kicker {
@@ -150,19 +151,19 @@ html.beta .hero-content .kicker {
 }
 
 html.beta .hero-title {
-  margin: 0;
+  margin: 14px 0 0;
   color: #fff;
-  font-size: clamp(48px, 7.4vw, 112px);
-  line-height: 0.92;
-  font-weight: 800;
-  letter-spacing: -0.055em;
+  font-size: clamp(26px, 3.6vw, 40px);
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: -0.04em;
   text-wrap: balance;
-  text-shadow: 0 16px 60px rgba(0, 0, 0, 0.55);
+  text-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
 }
 
 html.beta .hero-overview {
-  margin: 22px 0 0;
-  max-width: 60ch;
+  margin: 16px 0 0;
+  max-width: 512px;
   color: rgba(237, 237, 237, 0.72);
   font-size: clamp(14px, 1.4vw, 16px);
   line-height: 1.65;
@@ -177,24 +178,23 @@ html.beta .hero-meta {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-top: 18px;
-  color: rgba(237, 237, 237, 0.64);
+  margin-top: 14px;
+  color: rgba(255, 255, 255, 0.6);
   font-size: 13px;
   font-weight: 500;
 }
 
 html.beta .hero-meta span {
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
 html.beta .hero-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 26px;
+  margin-top: 24px;
 }
 
 html.beta .btn {
@@ -425,13 +425,14 @@ html.beta .mobile-nav {
     display: none;
   }
   html.beta .hero {
-    min-height: 78vh;
+    height: 75vh;
+    min-height: 480px;
   }
   html.beta .hero-content {
-    padding: 0 20px 64px;
+    padding: 0 16px 40px;
   }
   html.beta .hero-title {
-    font-size: clamp(42px, 14vw, 72px);
+    font-size: clamp(24px, 8vw, 32px);
   }
   html.beta .row-head,
   html.beta .row-scroller {

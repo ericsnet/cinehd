@@ -84,7 +84,7 @@ export function HomeClient() {
               <div className="hero-actions">
                 <Link href={heroHref} className="btn btn-primary">
                   <Icon name="play" size={16} />
-                  {t("play")}
+                  {t("viewDetail")}
                 </Link>
                 <button
                   type="button"
@@ -92,7 +92,7 @@ export function HomeClient() {
                   onClick={() => watchlist.toggle(hero.slug)}
                 >
                   <Icon name={watchlist.has(hero.slug) ? "check" : "plus"} size={16} />
-                  {watchlist.has(hero.slug) ? t("inList") : t("addList")}
+                  {watchlist.has(hero.slug) ? "Guardado" : "Guardar"}
                 </button>
               </div>
             </>
