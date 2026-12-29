@@ -89,11 +89,16 @@ export async function getHome(lang = "es"): Promise<HomePayload> {
     { id: "upcoming", title: lang === "en" ? "Upcoming" : "Próximos estrenos", items: upcoming },
   ];
   const heroPool = [...trending, ...popular];
-  const hero =
+  let hero =
     heroPool.find((item) => item.backdropPath || item.demo) ||
     heroPool[0] ||
     allTitles()[0] ||
     null;
+  if (hero && tmdbConfigured()) {
+    try {
+      hero = await tmdbHydrateTitle(hero);
+    } catch {}
+  }
   return { hero, rows, language: lang };
 }
 

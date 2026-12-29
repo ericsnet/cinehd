@@ -352,7 +352,7 @@ export async function tmdbSearch(query: string): Promise<Title[]> {
 
 export async function tmdbHydrateTitle(title: Title): Promise<Title> {
   if (!tmdbConfigured() || title.demo) return title;
-  if (title.cast.length > 0 && title.imdbId && (title.type === "movie" || title.seasons)) {
+  if (title.cast.length > 0 && title.imdbId && (title.type === "movie" || title.seasons) && title.trailerKey) {
     return title;
   }
   const isTv = title.type === "tv";
@@ -405,6 +405,7 @@ export async function tmdbHydrateTitle(title: Title): Promise<Title> {
     seasons,
     imdbId: detail.external_ids?.imdb_id || detail.imdb_id || title.imdbId,
     trailerSlug: trailer?.key ? title.slug : undefined,
+    trailerKey: trailer?.key || title.trailerKey,
     updatedAt: Date.now(),
   };
   return upsertTitle(merged);

@@ -55,6 +55,7 @@ export interface Title {
   cast: CastMember[];
   seasons?: Season[];
   trailerSlug?: string;
+  trailerKey?: string;
   createdAt: number;
   updatedAt: number;
   demo?: boolean;

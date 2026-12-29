@@ -51,11 +51,11 @@ export function Row({
               <div
                 key={index}
                 aria-hidden="true"
-                className="aspect-[2/3] w-[140px] flex-shrink-0 animate-pulse rounded-lg bg-white/[0.04]"
+                className="aspect-[2/3] w-[160px] flex-shrink-0 animate-pulse rounded-lg bg-white/[0.04]"
               />
             ))
           : items.map((item, index) => (
-              <div key={`${item.type}-${item.id}`} className="w-[140px] flex-shrink-0 sm:w-[150px]">
+              <div key={`${item.type}-${item.id}`} className="w-[160px] flex-shrink-0 sm:w-[180px]">
                 <TitleCard item={item} priority={index < 4} />
               </div>
             ))}

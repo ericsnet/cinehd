@@ -663,17 +663,18 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
 
       {trailerOpen ? (
         <Modal title={t("trailer")} subtitle={title.title} onClose={() => setTrailerOpen(false)}>
-          <video
-            className="trailer-video"
-            controls
-            playsInline
-            src={apiUrl(`/api/trailer/${title.slug}`)}
-          >
-            {t("trailerNotAvailable")}
-          </video>
-          <p className="mono" style={{ marginTop: 10 }}>
-            {t("trailerNotAvailable")} · sin iframe externo
-          </p>
+          {title.trailerKey ? (
+            <iframe
+              className="trailer-video"
+              src={`https://www.youtube.com/embed/${encodeURIComponent(title.trailerKey)}?autoplay=1&playsinline=1&rel=0`}
+              title={`Tráiler de ${title.title}`}
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              allowFullScreen
+              style={{ width: "100%", aspectRatio: "16 / 9", border: 0 }}
+            />
+          ) : (
+            <p className="mono">{t("trailerNotAvailable")}</p>
+          )}
         </Modal>
       ) : null}
 

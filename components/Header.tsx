@@ -25,6 +25,7 @@ export function Header() {
   const setSearchOpen = useUiStore((state) => state.setSearchOpen);
   const [lang, setLang] = useLang();
   const [scrolled, setScrolled] = useState(false);
+  const [navShift, setNavShift] = useState(0);
   const t = (key: string) => translate(lang, key);
 
   useEffect(() => {
@@ -39,7 +40,7 @@ export function Header() {
 
   return (
     <>
-      <header className="b-nav" data-solid={scrolled ? "true" : "false"}>
+      <header className="b-nav" data-solid={scrolled ? "true" : "false"} data-tight={scrolled ? "true" : undefined}>
         <div className="b-nav-in">
           <Link href="/" className="b-wordmark" aria-label="ProxyHD home">
             <span className="inline-flex items-center" aria-label="proxyhd.">
@@ -48,8 +49,17 @@ export function Header() {
               </span>
             </span>
           </Link>
-          <nav aria-label="Main" className="hidden lg:block">
-            <div className="b-links">
+          <nav
+            aria-label="Main"
+            className="hidden lg:block"
+            onPointerMove={(event) => {
+              const rect = event.currentTarget.getBoundingClientRect();
+              const relative = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+              setNavShift(Math.max(-1, Math.min(1, relative)) * 18);
+            }}
+            onPointerLeave={() => setNavShift(0)}
+          >
+            <div className="b-links" style={{ transform: `translateX(${navShift.toFixed(1)}px)` }}>
               <span
                 aria-hidden="true"
                 className="seg-indicator seg-pill"

@@ -463,3 +463,12 @@ html.beta .stage-copy h1 > span {
   color: #fff;
   text-shadow: 0 16px 50px rgba(0, 0, 0, 0.5);
 }
+
+html.beta .b-nav nav {
+  overflow: hidden;
+  padding-inline: 18px;
+}
+
+html.beta .b-links {
+  transition: transform 0.18s ease-out;
+}

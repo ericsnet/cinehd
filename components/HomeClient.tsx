@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { HomePayload, TitleSummary } from "@/lib/types";
 import { apiUrl, formatRating, formatRuntime, mediaUrl } from "@/lib/utils";
 import { useLang, useWatchlist } from "@/lib/client";
 import { translate } from "@/lib/i18n";
 import { Row } from "./Row";
+import { TopTen } from "./TopTen";
 import { Icon } from "./Icon";
 
 export function HomeClient() {
@@ -21,6 +23,15 @@ export function HomeClient() {
       return (await response.json()) as HomePayload;
     },
   });
+  const [showTrailer, setShowTrailer] = useState(false);
+  const trailerKey = data?.hero?.trailerKey || "";
+
+  useEffect(() => {
+    setShowTrailer(false);
+    if (!trailerKey) return;
+    const timer = window.setTimeout(() => setShowTrailer(true), 2500);
+    return () => window.clearTimeout(timer);
+  }, [trailerKey]);
 
   if (isError) {
     return (
@@ -49,18 +60,29 @@ export function HomeClient() {
       <section className="stage dark-island" aria-roledescription="carousel" aria-label="Featured">
         <div className="screen">
           <div className="screen-art" aria-hidden="true">
-            <div className="stage-picture">
-              {hero ? (
-                <div style={{ backgroundImage: `url("${mediaUrl(hero.backdropPath, "backdrop", 500, "webp", `${hero.type}-${hero.id}-b`)}")` }}>
-                  <img
-                    src={mediaUrl(hero.backdropPath, "backdrop", 1280, "webp", `${hero.type}-${hero.id}-b`)}
-                    alt=""
-                    decoding="async"
-                    data-on="true"
-                  />
-                </div>
-              ) : null}
-            </div>
+            {showTrailer && hero?.trailerKey ? (
+              <iframe
+                src={`https://www.youtube.com/embed/${encodeURIComponent(hero.trailerKey)}?autoplay=1&mute=1&controls=0&loop=1&playlist=${encodeURIComponent(hero.trailerKey)}&playsinline=1&modestbranding=1&rel=0`}
+                title={`Tráiler de ${hero.title}`}
+                allow="autoplay; encrypted-media; picture-in-picture"
+                allowFullScreen
+                tabIndex={-1}
+                style={{ position: "absolute", top: "50%", left: "50%", width: "100%", height: "56.25vw", minHeight: "100%", transform: "translate(-50%, -50%)", border: 0, pointerEvents: "none" }}
+              />
+            ) : (
+              <div className="stage-picture">
+                {hero ? (
+                  <div style={{ backgroundImage: `url("${mediaUrl(hero.backdropPath, "backdrop", 500, "webp", `${hero.type}-${hero.id}-b`)}")` }}>
+                    <img
+                      src={mediaUrl(hero.backdropPath, "backdrop", 1280, "webp", `${hero.type}-${hero.id}-b`)}
+                      alt=""
+                      decoding="async"
+                      data-on="true"
+                    />
+                  </div>
+                ) : null}
+              </div>
+            )}
             <div className="screen-shade" />
           </div>
 
@@ -146,6 +168,7 @@ export function HomeClient() {
       </section>
 
       <div className="b-blocks">
+        <TopTen items={((data?.rows || []).find((row) => row.id === "trending")?.items || reel) as TitleSummary[]} />
         {isLoading && !data
           ? Array.from({ length: 3 }).map((_, index) => (
               <Row key={index} title="Cargando…" items={[]} loading />
