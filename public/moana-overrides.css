@@ -3,7 +3,11 @@ html.beta body,
 html.beta {
   background: #000 !important;
   color: #ededed;
-  font-family: "Inter", "Inter Variable", system-ui, sans-serif;
+  font-family: "Familjen Grotesk Variable", "Inter Variable", system-ui, sans-serif;
+}
+
+html.beta .stage {
+  margin-top: 76px;
 }
 
 html.beta .site-header {
@@ -447,4 +451,15 @@ html.beta .mobile-nav {
 @keyframes moanaKenBurns {
   from { transform: scale(1.11); }
   to { transform: scale(1.02); }
+}
+
+html.beta .stage-copy h1 > span {
+  display: block;
+  font-family: "Familjen Grotesk Variable", "Inter Variable", system-ui, sans-serif;
+  font-size: clamp(38px, 5vw, 76px);
+  line-height: 0.92;
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  color: #fff;
+  text-shadow: 0 16px 50px rgba(0, 0, 0, 0.5);
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Icon } from "./Icon";
 import { useUiStore } from "@/lib/ui";
@@ -21,6 +21,7 @@ function cleanPath(pathname: string): string {
 
 export function Header() {
   const pathname = cleanPath(usePathname() || "/");
+  const router = useRouter();
   const setSearchOpen = useUiStore((state) => state.setSearchOpen);
   const [lang, setLang] = useLang();
   const [scrolled, setScrolled] = useState(false);
@@ -38,54 +39,69 @@ export function Header() {
 
   return (
     <>
-      <header className="nav-bar fixed inset-x-0 top-0 z-50 flex justify-center px-3 pt-3" data-solid={scrolled ? "true" : "false"}>
-        <div className="nav-capsule flex h-12 w-full max-w-[1200px] items-center gap-1 rounded-full px-3">
-          <Link href="/" className="flex shrink-0 items-center px-2 text-[17px] font-extrabold tracking-[-0.04em] text-white" aria-label="ProxyHD inicio">
-            pr<span className="text-[var(--accent,#f4f4f6)]">o</span>xyhd
+      <header className="b-nav" data-solid={scrolled ? "true" : "false"}>
+        <div className="b-nav-in">
+          <Link href="/" className="b-wordmark" aria-label="ProxyHD home">
+            <span className="inline-flex items-center" aria-label="proxyhd.">
+              <span aria-hidden="true" className="font-display text-[21px] font-semibold leading-none text-white" style={{ letterSpacing: "-0.045em" }}>
+                proxy<span style={{ color: "var(--brand)" }}>hd</span>.
+              </span>
+            </span>
           </Link>
-          <nav className="hidden items-center gap-0.5 md:flex" aria-label="Navegación principal">
-            {NAV.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="nav-link"
-                aria-current={isActive(item.href) ? "page" : undefined}
-              >
-                {t(item.key)}
-              </Link>
-            ))}
+          <nav aria-label="Main" className="hidden lg:block">
+            <div className="b-links">
+              <span
+                aria-hidden="true"
+                className="seg-indicator seg-pill"
+                style={{
+                  transform: `translate(${Math.max(0, NAV.findIndex((item) => isActive(item.href))) * 86}px, 0px)`,
+                  width: 73,
+                  height: 40,
+                }}
+              />
+              {NAV.map((item) => (
+                <div key={item.href} data-active={isActive(item.href) ? "true" : "false"}>
+                  <button
+                    type="button"
+                    aria-current={isActive(item.href) ? "page" : undefined}
+                    onClick={() => router.push(item.href)}
+                  >
+                    {t(item.key)}
+                  </button>
+                </div>
+              ))}
+            </div>
           </nav>
-          <div className="flex-1" />
-          <button
-            type="button"
-            className="hidden h-8 items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.06] px-3 text-[12px] text-white/50 transition-colors hover:bg-white/10 hover:text-white/75 sm:flex"
-            onClick={() => setSearchOpen(true)}
-            aria-label={t("search")}
-          >
-            <Icon name="search" size={14} />
-            <span>{t("search")}…</span>
-            <kbd className="rounded border border-white/10 bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-white/30">⌘K</kbd>
-          </button>
-          <select
-            className="h-8 rounded-full border border-white/[0.08] bg-white/[0.06] px-2 text-[12px] text-white/70 outline-none"
-            value={lang}
-            onChange={(event) => setLang(event.target.value === "en" ? "en" : "es")}
-            aria-label="Idioma / Language"
-          >
-            <option value="es">ES</option>
-            <option value="en">EN</option>
-          </select>
-          <a
-            href="/"
-            className="hidden h-8 w-8 items-center justify-center rounded-full text-white/45 transition-colors hover:bg-white/10 hover:text-white md:flex"
-            title={t("homeBack")}
-            aria-label={t("homeBack")}
-          >
-            <Icon name="arrowLeft" size={16} />
-          </a>
+          <div className="b-tools">
+            <button
+              type="button"
+              className="b-seek"
+              aria-label={t("search")}
+              title={t("search")}
+              onClick={() => setSearchOpen(true)}
+            >
+              <Icon name="search" size={18} />
+              <span className="b-seek-words" aria-hidden="true">
+                {t("search")}
+                <kbd>/</kbd>
+              </span>
+            </button>
+            <button type="button" aria-label="Idioma / Language" title="Idioma / Language" onClick={() => setLang(lang === "es" ? "en" : "es")}>
+              <span className="text-[12px] font-semibold">{lang.toUpperCase()}</span>
+            </button>
+            <button
+              type="button"
+              className="b-face"
+              aria-label="Inicio"
+              title="Inicio"
+              onClick={() => router.push("/")}
+            >
+              <Icon name="home" size={17} />
+            </button>
+          </div>
         </div>
       </header>
-      <nav className="mobile-nav fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-white/[0.06] bg-black/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden" aria-label="Navegación móvil">
+      <nav className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-white/[0.06] bg-black/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden" aria-label="Navegación móvil">
         {NAV.map((item) => (
           <Link
             key={item.href}

@@ -42,91 +42,110 @@ export function HomeClient() {
   const heroHref = hero
     ? `/${hero.type === "movie" ? "pelicula" : "serie"}/${hero.slug}?select=1`
     : "/buscar";
+  const reel = (data?.rows || []).flatMap((row) => row.items as TitleSummary[]).slice(0, 8);
 
   return (
     <>
-      <section
-        className="group/hero relative flex h-[75vh] min-h-[520px] items-end overflow-x-clip select-none"
-        aria-label="Destacado"
-      >
-        <div className="pointer-events-none absolute inset-x-0 top-0" style={{ height: "calc(100% + 125px)" }}>
-          <div className="absolute inset-0 overflow-hidden" style={{ opacity: 0.55 }}>
-            {hero ? (
-              <img
-                src={mediaUrl(hero.backdropPath, "backdrop", 1280, "webp", `${hero.type}-${hero.id}-b`)}
-                alt=""
-                width={1920}
-                height={1080}
-                loading="eager"
-                fetchPriority="high"
-                decoding="async"
-                draggable={false}
-                className="hero-layer hero-art absolute inset-0 h-full w-full object-cover"
-              />
-            ) : null}
+      <section className="stage dark-island" aria-roledescription="carousel" aria-label="Featured">
+        <div className="screen">
+          <div className="screen-art" aria-hidden="true">
+            <div className="stage-picture">
+              {hero ? (
+                <div style={{ backgroundImage: `url("${mediaUrl(hero.backdropPath, "backdrop", 500, "webp", `${hero.type}-${hero.id}-b`)}")` }}>
+                  <img
+                    src={mediaUrl(hero.backdropPath, "backdrop", 1280, "webp", `${hero.type}-${hero.id}-b`)}
+                    alt=""
+                    decoding="async"
+                    data-on="true"
+                  />
+                </div>
+              ) : null}
+            </div>
+            <div className="screen-shade" />
           </div>
-          <div
-            className="absolute inset-0"
-            style={{ background: "linear-gradient(90deg, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.35) 38%, transparent 65%)" }}
-          />
-        </div>
 
-        <div className="relative z-[1] mx-auto w-full max-w-[1200px] px-4 pb-14 sm:px-6 lg:px-8">
-          {hero ? (
-            <>
-              <span className="text-[11px] uppercase tracking-[0.15em] text-white/25">
-                {hero.type === "movie" ? "Película" : "Serie"}
-              </span>
-              <h2 className="mt-4 text-2xl font-bold tracking-tight sm:text-3xl lg:text-4xl">
-                {hero.title}
-              </h2>
-              <div className="mt-3.5 flex items-center gap-2.5 text-[13px] text-white/60">
-                <span>{hero.year}</span>
-                <span className="text-white/15">·</span>
-                <span>{hero.type === "movie" ? "Película" : "Serie"}</span>
-                {hero.runtime ? (
-                  <>
-                    <span className="text-white/15">·</span>
-                    <span>{formatRuntime(hero.runtime)}</span>
-                  </>
-                ) : null}
-                <span className="text-white/15">·</span>
-                <span className="flex items-center gap-1 text-amber-400/80">
-                  ★ {formatRating(hero.rating)}
-                </span>
+          <div className="screen-corner">
+            <div role="group" aria-label="Slideshow" className="caps">
+              <button type="button" className="cap" aria-label="Pause the slideshow">
+                <Icon name="pause" size={16} />
+                <span className="tip" aria-hidden="true">Pause</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="screen-floor">
+            <div className="stage-copy">
+              <h1>{hero ? <span>{hero.title}</span> : null}</h1>
+              <div className="stage-more">
+                <div>
+                  {hero ? (
+                    <>
+                      <p className="facts">
+                        <span className="facts-score">★ {formatRating(hero.rating)}</span>
+                        <span>{hero.year}</span>
+                        <span>{hero.type === "movie" ? "Movie" : "TV show"}</span>
+                        <span>{(hero.genres || []).map((genre) => genre.name).slice(0, 2).join(", ")}</span>
+                      </p>
+                      <p className="stage-synopsis line-clamp-2">{hero.overview}</p>
+                    </>
+                  ) : null}
+                </div>
               </div>
-              <p className="mt-4 max-w-lg text-[13.5px] leading-relaxed text-white/65 line-clamp-3">
-                {hero.overview}
-              </p>
-              <div className="mt-6 flex gap-2.5">
-                <Link
-                  href={heroHref}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white px-3.5 text-[13px] font-medium text-black transition-colors hover:bg-white/90"
-                >
-                  <Icon name="play" size={14} />
-                  Detalles
-                </Link>
+            </div>
+            <div className="screen-actions">
+              <Link href={heroHref} className="play">
+                <span className="play-disc" aria-hidden="true">
+                  <Icon name="play" size={18} />
+                </span>
+                <span className="play-words">
+                  <span>Watch</span>
+                </span>
+              </Link>
+              <div role="group" aria-label={hero?.title || "Featured"} className="caps">
                 <button
                   type="button"
-                  onClick={() => watchlist.toggle(hero.slug)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/10 px-3.5 text-[13px] font-medium text-white/80 transition-colors hover:bg-white/15"
+                  aria-pressed={hero ? watchlist.has(hero.slug) : false}
+                  className="cap"
+                  aria-label="Add to My list"
+                  onClick={() => hero && watchlist.toggle(hero.slug)}
                 >
-                  <Icon name={watchlist.has(hero.slug) ? "check" : "plus"} size={14} />
-                  {watchlist.has(hero.slug) ? "Guardado" : "Guardar"}
+                  <Icon name={hero && watchlist.has(hero.slug) ? "check" : "plus"} size={16} className="mark" />
+                  <span className="tip" aria-hidden="true">My list</span>
                 </button>
+                <Link href={heroHref} className="cap" aria-label="Details">
+                  <Icon name="info" size={16} />
+                  <span className="tip" aria-hidden="true">Details</span>
+                </Link>
               </div>
-            </>
-          ) : isLoading ? (
-            <div aria-hidden="true">
-              <div className="skeleton skeleton-line" style={{ width: 120, height: 14 }} />
-              <div className="skeleton skeleton-line" style={{ width: "min(520px, 64vw)", height: 40, marginTop: 18 }} />
-              <div className="skeleton skeleton-line" style={{ width: "min(460px, 58vw)", height: 14, marginTop: 18 }} />
             </div>
-          ) : null}
+          </div>
+        </div>
+
+        <div className="reel page-max page-x no-scrollbar" role="group" aria-label="Featured titles">
+          {reel.map((item, index) => (
+            <Link
+              key={`${item.type}-${item.id}`}
+              href={item.type === "movie" ? `/pelicula/${item.slug}` : `/serie/${item.slug}`}
+              className="frame"
+              aria-label={item.title}
+              title={item.title}
+              aria-current={index === 1 ? "true" : undefined}
+            >
+              <span className="frame-still">
+                <img src={mediaUrl(item.posterPath || item.backdropPath, "poster", 500, "webp", `${item.type}-${item.id}`)} alt="" draggable={false} />
+                <span className="frame-title">
+                  <span>{item.title}</span>
+                </span>
+              </span>
+              <span className="frame-line">
+                {index === 1 ? <span /> : null}
+              </span>
+            </Link>
+          ))}
         </div>
       </section>
 
-      <main className="mx-auto w-full max-w-[1200px] px-0 pb-20 pt-6">
+      <div className="b-blocks">
         {isLoading && !data
           ? Array.from({ length: 3 }).map((_, index) => (
               <Row key={index} title="Cargando…" items={[]} loading />
@@ -139,7 +158,7 @@ export function HomeClient() {
                 loading={false}
               />
             ))}
-      </main>
+      </div>
     </>
   );
 }

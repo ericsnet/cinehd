@@ -41,9 +41,27 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" className={`${inter.variable} ${interTight.variable} ${jetbrains.variable} beta`}>
+    <html
+      lang="es"
+      className={`${inter.variable} ${interTight.variable} ${jetbrains.variable} beta`}
+      data-ui="beta"
+      data-corners="round"
+      data-lite=""
+      style={{
+        "--accent": "#f03000",
+        "--bg": "#0a0a0a",
+        "--surface": "#161618",
+        "--mtv-accent": "#ef4444",
+        "--mtv-accent-rgb": "239, 68, 68",
+        "--mtv-accent-soft-rgb": "245, 139, 139",
+        "--accent-fg": "#fff",
+        "--mtv-accent-fg": "#fff",
+      } as React.CSSProperties}
+    >
       <head>
         <link rel="stylesheet" href="/peliculas/moana.css" />
+        <link rel="stylesheet" href="/peliculas/beta-app.css" />
+        <link rel="stylesheet" href="/peliculas/beta-look.css" />
         <link rel="stylesheet" href="/peliculas/moana-overrides.css" />
         <link rel="stylesheet" href="/island/styles.css" />
         <link rel="stylesheet" href="/css/island.css" />
