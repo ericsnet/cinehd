@@ -436,13 +436,15 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
                   {title.type === "tv" ? `Watch S${season} E${playEpisode || 1}` : "Watch"}
                 </button>
                 {progress ? (
-                  <button type="button" className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-white/70 transition-colors hover:bg-white/15 hover:text-white" onClick={() => { removeProgress(title.slug); setToast("Has dejado de ver este título."); }} aria-label="Dejar de ver" title="Dejar de ver">
-                    <Icon name="close" size={17} />
+                  <button type="button" className="inline-flex h-10 items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-4 text-[13px] text-white/80 transition-colors hover:bg-white/15 hover:text-white" onClick={() => { removeProgress(title.slug); setToast("Has dejado de ver este título."); }} title="Dejar de ver">
+                    <Icon name="close" size={16} />
+                    Dejar de ver
                   </button>
                 ) : null}
                 {showDownloadButton ? (
-                  <button type="button" className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-white/70 transition-colors hover:bg-white/15 hover:text-white" onClick={() => void movieAction("download")} disabled={movieBusy === "download"} aria-label="Descargar" title="Descargar">
-                    <Icon name="download" size={17} />
+                  <button type="button" className="inline-flex h-10 items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-4 text-[13px] text-white/80 transition-colors hover:bg-white/15 hover:text-white" onClick={() => void movieAction("download")} disabled={movieBusy === "download"} title="Descargar">
+                    <Icon name="download" size={16} />
+                    Descargar
                   </button>
                 ) : null}
                 <button type="button" className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-white/70 transition-colors hover:bg-white/15 hover:text-white" onClick={markWatched} aria-label="Marcar vista" title="Marcar vista">

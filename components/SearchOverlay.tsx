@@ -235,7 +235,11 @@ export function SearchOverlay() {
                 <img src={mediaUrl(selected.backdropPath || selected.posterPath, "backdrop", 1200, "webp", `${selected.type}-${selected.id}`)} alt="" className="h-full w-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black via-black/10 to-transparent" />
                 <div className="absolute inset-x-0 bottom-0 p-5 sm:p-7">
-                  <h3 className="text-[clamp(24px,4vw,52px)] font-bold leading-none tracking-[-0.04em] text-white drop-shadow-lg">{selected.title}</h3>
+                  {selected.logoPath ? (
+                    <img src={mediaUrl(selected.logoPath, "logo", 500, "webp", `${selected.type}-${selected.id}-logo`)} alt={selected.title} className="max-h-[72px] w-auto max-w-[70%] object-contain object-left drop-shadow-lg" />
+                  ) : (
+                    <h3 className="text-[clamp(24px,4vw,52px)] font-bold leading-none tracking-[-0.04em] text-white drop-shadow-lg">{selected.title}</h3>
+                  )}
                   <p className="mt-2 text-[13px] text-white/60">{selected.type === "movie" ? "Movie" : "TV show"} · {selected.year} · ★ {formatRating(selected.rating)}</p>
                 </div>
               </>

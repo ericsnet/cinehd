@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import type { HomeRow, TitleSummary } from "@/lib/types";
 import { formatRating, imgSrcSet, mediaUrl } from "@/lib/utils";
@@ -11,6 +11,8 @@ export function TopTen({ rows }: { rows: HomeRow[] }) {
   const [typeFilter, setTypeFilter] = useState<"all" | "movie" | "tv">("all");
   const [range, setRange] = useState<"week" | "month" | "all">("week");
   const [active, setActive] = useState(0);
+  const [actionLeft, setActionLeft] = useState(0);
+  const sectionRef = useRef<HTMLElement | null>(null);
   const watchlist = useWatchlist();
 
   const source =
@@ -27,12 +29,19 @@ export function TopTen({ rows }: { rows: HomeRow[] }) {
     if (active >= top.length) setActive(0);
   }, [active, top.length]);
 
+  useEffect(() => {
+    const section = sectionRef.current;
+    const card = section?.querySelector('.hand-card[data-on="true"]') as HTMLElement | null;
+    if (!section || !card) return;
+    setActionLeft(card.getBoundingClientRect().left - section.getBoundingClientRect().left);
+  }, [active, typeFilter, range, top.length]);
+
   if (!top.length) return null;
   const activeItem = top[active] || top[0];
   const href = (item: TitleSummary) => (item.type === "movie" ? `/pelicula/${item.slug}` : `/serie/${item.slug}`);
 
   return (
-    <section className="b-section page-max page-x w-full" aria-label="Top 10">
+    <section ref={sectionRef} className="b-section page-max page-x w-full" aria-label="Top 10">
       <div className="b-head">
         <h2 className="title-section">
           <span className="phrase inline-flex flex-wrap items-center gap-2">
@@ -82,7 +91,7 @@ export function TopTen({ rows }: { rows: HomeRow[] }) {
 
       <div
         className="top10-actions mt-4 max-w-[720px] text-left transition-all duration-300"
-        style={{ "--active": active, "--mid": (top.length - 1) / 2 } as CSSProperties}
+        style={{ marginLeft: `${actionLeft}px` }}
       >
         <h3 className="truncate text-[clamp(24px,2.4vw,32px)] font-black uppercase leading-none tracking-[-0.03em] text-white">
           {activeItem.title}

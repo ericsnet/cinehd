@@ -30,6 +30,7 @@ export function HomeClient() {
   const [paused, setPaused] = useState(false);
   const [trailerIndex, setTrailerIndex] = useState(0);
   const [muted, setMuted] = useState(true);
+  const [reelOpen, setReelOpen] = useState(false);
   const hero = heroes.length ? heroes[slideIndex % heroes.length] : null;
   const trailerKeys = hero?.trailerKeys?.length ? hero.trailerKeys : hero?.trailerKey ? [hero.trailerKey] : [];
   const trailerKey = trailerKeys[trailerIndex % Math.max(1, trailerKeys.length)] || "";
@@ -156,6 +157,15 @@ export function HomeClient() {
               <button
                 type="button"
                 className="cap"
+                aria-label={reelOpen ? "Hide featured titles" : "Show featured titles"}
+                onClick={() => setReelOpen((value) => !value)}
+              >
+                <Icon name="list" size={16} />
+                <span className="tip" aria-hidden="true">Titles</span>
+              </button>
+              <button
+                type="button"
+                className="cap"
                 aria-label="Close preview"
                 onClick={() => setShowTrailer(false)}
               >
@@ -234,6 +244,7 @@ export function HomeClient() {
           </button>
         </div>
 
+        {(!showTrailer || reelOpen) ? (
         <div className="reel page-max page-x no-scrollbar" role="group" aria-label="Featured titles">
           {reel.map((item, index) => (
             <button
@@ -257,6 +268,7 @@ export function HomeClient() {
             </button>
           ))}
         </div>
+        ) : null}
       </section>
 
       <div className="b-blocks">

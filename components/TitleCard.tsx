@@ -51,11 +51,7 @@ export function TitleCard({ item, priority = false }: { item: TitleSummary; prio
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-100 transition-opacity duration-200 md:opacity-0 md:group-hover:opacity-100" />
         </Link>
         <div className="mt-2 min-w-0">
-          {item.logoPath ? (
-            <img src={mediaUrl(item.logoPath, "logo", 400, "webp", `${seed}-logo`)} alt={item.title} className="block h-7 max-w-full object-contain object-left" loading="lazy" decoding="async" />
-          ) : (
-            <h3 className="truncate text-[14px] font-semibold text-white">{item.title}</h3>
-          )}
+          <h3 className="truncate text-[14px] font-semibold text-white">{item.title}</h3>
           <p className="mt-1 truncate text-[12px] text-white/50">{item.type === "movie" ? "Movie" : "TV show"} · {item.year} · <span className="text-amber-400/80">★ {formatRating(item.rating)}</span></p>
         </div>
       </article>
