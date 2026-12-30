@@ -34,7 +34,7 @@ export function TitleCard({ item, priority = false }: { item: TitleSummary; prio
         left: Math.max(12, Math.min(window.innerWidth - width - 12, rect.left - 24)),
         top: Math.max(84, rect.top - 310),
       });
-    }, 380);
+    }, 950);
   };
 
   const scheduleClose = () => {

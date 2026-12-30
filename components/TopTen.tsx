@@ -3,7 +3,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import type { HomeRow, TitleSummary } from "@/lib/types";
-import { imgSrcSet, mediaUrl } from "@/lib/utils";
+import { formatRating, imgSrcSet, mediaUrl } from "@/lib/utils";
 import { useWatchlist } from "@/lib/client";
 import { Icon } from "./Icon";
 
@@ -81,21 +81,34 @@ export function TopTen({ rows }: { rows: HomeRow[] }) {
       </div>
 
       <div
-        className="top10-actions mt-4 flex flex-wrap items-center justify-center gap-2 transition-all duration-300"
+        className="top10-actions mt-4 max-w-[720px] text-left transition-all duration-300"
         style={{ "--active": active, "--mid": (top.length - 1) / 2 } as CSSProperties}
       >
-        <Link href={href(activeItem)} className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-[13px] font-semibold text-black transition-colors hover:bg-white/90">
-          <Icon name="play" size={15} />
-          Ver
-        </Link>
-        <button type="button" onClick={() => watchlist.toggle(activeItem.slug)} className="inline-flex h-10 items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-4 text-[13px] text-white/80 transition-colors hover:bg-white/15 hover:text-white">
-          <Icon name={watchlist.has(activeItem.slug) ? "check" : "plus"} size={15} />
-          {watchlist.has(activeItem.slug) ? "En mi lista" : "Añadir a la lista"}
-        </button>
-        <Link href={href(activeItem)} className="inline-flex h-10 items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-4 text-[13px] text-white/80 transition-colors hover:bg-white/15 hover:text-white">
-          <Icon name="info" size={15} />
-          Detalles
-        </Link>
+        <h3 className="truncate text-[clamp(24px,2.4vw,32px)] font-black uppercase leading-none tracking-[-0.03em] text-white">
+          {activeItem.title}
+        </h3>
+        <p className="mt-2.5 flex flex-wrap items-center gap-3 text-[13px] text-white/60">
+          <span className="text-amber-400/80">★ {formatRating(activeItem.rating)}</span>
+          <span>{activeItem.year}</span>
+          <span>{activeItem.type === "movie" ? "Movie" : "TV show"}</span>
+          <span className="text-white/40">{activeItem.genres?.[0]?.name || ""}</span>
+        </p>
+        <div className="mt-5 flex flex-wrap items-center gap-4">
+          <Link href={href(activeItem)} className="inline-flex h-12 items-center gap-3 rounded-full bg-white pl-1.5 pr-5 text-[15px] font-semibold text-black transition-transform duration-200 hover:scale-[1.02]">
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-black text-white">
+              <Icon name="play" size={14} />
+            </span>
+            Watch
+          </Link>
+          <div className="inline-flex h-12 items-center gap-1 rounded-full border border-white/10 bg-white/[0.08] px-1.5">
+            <button type="button" onClick={() => watchlist.toggle(activeItem.slug)} className="grid h-9 w-9 place-items-center rounded-full text-white/75 transition-colors hover:bg-white/15 hover:text-white" aria-label="Añadir a la lista">
+              <Icon name={watchlist.has(activeItem.slug) ? "check" : "plus"} size={18} />
+            </button>
+            <Link href={href(activeItem)} className="grid h-9 w-9 place-items-center rounded-full text-white/75 transition-colors hover:bg-white/15 hover:text-white" aria-label="Detalles">
+              <Icon name="info" size={18} />
+            </Link>
+          </div>
+        </div>
       </div>
     </section>
   );

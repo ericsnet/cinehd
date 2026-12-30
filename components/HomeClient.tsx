@@ -10,6 +10,7 @@ import { translate } from "@/lib/i18n";
 import { Row } from "./Row";
 import { TopTen } from "./TopTen";
 import { Icon } from "./Icon";
+import { AsciiDust } from "./AsciiDust";
 
 export function HomeClient() {
   const [lang] = useLang();
@@ -57,6 +58,9 @@ export function HomeClient() {
         if (data && (data.event === "onError" || data.event === "error")) {
           setTrailerIndex((index) => (index + 1) % Math.max(1, trailerKeys.length));
         }
+        if (data && data.event === "onStateChange" && Number(data.info) === 0) {
+          setSlideIndex((index) => (index + 1) % Math.max(1, heroes.length));
+        }
       } catch {}
     };
     window.addEventListener("message", onMessage);
@@ -65,11 +69,12 @@ export function HomeClient() {
 
   useEffect(() => {
     if (!heroes.length || paused) return;
+    if (showTrailer) return;
     const timer = window.setTimeout(() => {
       setSlideIndex((index) => (index + 1) % heroes.length);
     }, 12000);
     return () => window.clearTimeout(timer);
-  }, [heroes.length, slideIndex, paused]);
+  }, [heroes.length, slideIndex, paused, showTrailer]);
 
   if (isError) {
     return (
@@ -90,13 +95,16 @@ export function HomeClient() {
   const heroHref = hero
     ? `/${hero.type === "movie" ? "pelicula" : "serie"}/${hero.slug}?select=1`
     : "/buscar";
-  const reel = (data?.rows || []).flatMap((row) => row.items as TitleSummary[]).slice(0, 8);
+  const reel = heroes.length ? heroes : (data?.rows || []).flatMap((row) => row.items as TitleSummary[]).slice(0, 8);
   const seed = hero ? `${hero.type}-${hero.id}` : "featured";
 
   return (
     <>
       <section className="stage dark-island" aria-roledescription="carousel" aria-label="Featured">
         <div className="screen">
+          <div className="pointer-events-none absolute left-0 top-28 z-[1] w-full overflow-hidden opacity-70">
+            <AsciiDust />
+          </div>
           <div className="screen-art" aria-hidden="true">
             {showTrailer && hero?.trailerKey ? (
               <iframe
@@ -155,11 +163,24 @@ export function HomeClient() {
                 <span className="tip" aria-hidden="true">Close</span>
               </button>
             </div>
+            {heroes.length > 1 ? (
+              <div className="caps">
+                <button type="button" className="cap" aria-label="Previous featured" onClick={() => setSlideIndex((index) => (index - 1 + heroes.length) % heroes.length)}>
+                  <Icon name="chevronLeft" size={16} />
+                </button>
+                <button type="button" className="cap" aria-label="Next featured" onClick={() => setSlideIndex((index) => (index + 1) % heroes.length)}>
+                  <Icon name="chevronRight" size={16} />
+                </button>
+              </div>
+            ) : null}
           </div>
 
           <div className="screen-floor">
             <div className="stage-copy">
               <h1>{hero ? <span>{hero.title}</span> : null}</h1>
+              <svg viewBox="0 0 320 8" className="mt-3 h-2 w-[min(320px,60vw)]" aria-hidden="true">
+                <path pathLength="1" d="M2 5 C 80 1, 180 8, 318 3" fill="none" stroke="rgba(255,255,255,.45)" strokeWidth="1.5" style={{ strokeDasharray: 1, strokeDashoffset: 1, animation: "heroLine 1.4s cubic-bezier(.22,1,.36,1) .25s forwards" }} />
+              </svg>
               <div className="stage-more">
                 <div>
                   {hero ? (
@@ -215,13 +236,14 @@ export function HomeClient() {
 
         <div className="reel page-max page-x no-scrollbar" role="group" aria-label="Featured titles">
           {reel.map((item, index) => (
-            <Link
+            <button
               key={`${item.type}-${item.id}`}
-              href={item.type === "movie" ? `/pelicula/${item.slug}` : `/serie/${item.slug}`}
+              type="button"
+              onClick={() => setSlideIndex(heroes.length ? index % heroes.length : 0)}
               className="frame"
               aria-label={item.title}
               title={item.title}
-              aria-current={index === 1 ? "true" : undefined}
+              aria-current={index === slideIndex % Math.max(1, heroes.length) ? "true" : undefined}
             >
               <span className="frame-still">
                 <img src={mediaUrl(item.posterPath || item.backdropPath, "poster", 500, "webp", `${item.type}-${item.id}`)} alt="" draggable={false} />
@@ -230,9 +252,9 @@ export function HomeClient() {
                 </span>
               </span>
               <span className="frame-line">
-                {index === 1 ? <span /> : null}
+                {index === slideIndex % Math.max(1, heroes.length) ? <span /> : null}
               </span>
-            </Link>
+            </button>
           ))}
         </div>
       </section>

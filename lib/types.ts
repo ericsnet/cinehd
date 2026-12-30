@@ -74,6 +74,7 @@ export interface Title {
   directors?: string[];
   writers?: string[];
   collection?: { id: number; name: string; posterPath?: string | null; backdropPath?: string | null };
+  watchProviders?: Array<{ id: number; name: string; logoPath?: string | null }>;
   createdAt: number;
   updatedAt: number;
   demo?: boolean;

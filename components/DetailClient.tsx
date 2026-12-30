@@ -410,7 +410,7 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/10 to-transparent" />
         </div>
 
-        <section className="relative overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4 sm:p-6 lg:p-8">
+        <section className="relative z-10 -mt-36 overflow-hidden rounded-2xl border-0 bg-gradient-to-t from-black via-black/90 to-transparent p-4 sm:p-6 lg:p-8">
           <div className="relative z-[1]">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
               <div className="min-w-0 max-w-[760px]">
@@ -514,6 +514,21 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
                       <span className="text-right text-white/75">{value}</span>
                     </div>
                   ))}
+                {(title.watchProviders || []).length > 0 ? (
+                  <div className="mt-4 border-t border-white/[0.06] pt-4">
+                    <p className="mb-2 text-[11px] uppercase tracking-wider text-white/35">Disponible en</p>
+                    <div className="flex flex-wrap gap-2">
+                      {(title.watchProviders || []).map((provider) => (
+                        <span key={provider.id} className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.05] px-2 py-1.5 text-[12px] text-white/75" title={provider.name}>
+                          {provider.logoPath ? (
+                            <img src={mediaUrl(provider.logoPath, "logo", 120, "webp", provider.name)} alt="" width={22} height={22} className="h-[22px] w-[22px] rounded-md object-cover" loading="lazy" />
+                          ) : null}
+                          {provider.name}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
               </aside>
             </div>
           </div>

@@ -17,14 +17,7 @@ export async function GET(
   let season = title.seasons?.find((item) => item.seasonNumber === seasonNumber);
   if (season && !season.episodes.length) {
     const remote = await tmdbSeasonEpisodes(title, seasonNumber);
-    if (remote.length) {
-      season.episodes = remote;
-      const full = await getTitleBySlug(slug);
-      if (full) {
-        const target = full.seasons?.find((item) => item.seasonNumber === seasonNumber);
-        if (target) season = target;
-      }
-    }
+    if (remote.length) season.episodes = remote;
   }
   return NextResponse.json(
     {

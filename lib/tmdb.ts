@@ -1,6 +1,7 @@
 import type { CastMember, Episode, Genre, MediaType, Season, Title } from "./types";
 import { allTitles, findTitleByTmdbId, sortedTitles, upsertTitle } from "./store";
 import { slugify } from "./utils";
+import { kinocheckTrailerKeys } from "./kinocheck";
 
 const API_BASE = "https://api.themoviedb.org/3";
 
@@ -177,6 +178,7 @@ interface TmdbTitleDetail extends TmdbListItem {
   created_by?: Array<{ name?: string }>;
   belongs_to_collection?: { id: number; name: string; poster_path?: string | null; backdrop_path?: string | null } | null;
   images?: { logos?: Array<{ file_path?: string | null; iso_639_1?: string | null }> };
+  "watch/providers"?: { results?: Record<string, { flatrate?: Array<{ provider_id: number; provider_name: string; logo_path?: string | null }>; rent?: Array<{ provider_id: number; provider_name: string; logo_path?: string | null }>; buy?: Array<{ provider_id: number; provider_name: string; logo_path?: string | null }> }> };
 }
 
 interface TmdbPersonDetail {
@@ -393,8 +395,8 @@ export async function tmdbHydrateTitle(title: Title): Promise<Title> {
   const endpoint = isTv ? `/tv/${title.tmdbId}` : `/movie/${title.tmdbId}`;
   const detail = await tmdbGet<TmdbTitleDetail>(endpoint, {
     append_to_response: isTv
-      ? "credits,content_ratings,videos,external_ids,images"
-      : "credits,release_dates,videos,external_ids,images",
+      ? "credits,content_ratings,videos,external_ids,images,watch/providers"
+      : "credits,release_dates,videos,external_ids,images,watch/providers",
     include_image_language: "es,en,null",
   });
   if (!detail) return title;
@@ -420,7 +422,29 @@ export async function tmdbHydrateTitle(title: Title): Promise<Title> {
   const trailerVideos = (detail.videos?.results || []).filter(
     (video) => video.site === "YouTube" && video.key && ["Trailer", "Teaser"].includes(String(video.type || "")),
   );
-  const trailer = trailerVideos[0];
+  let externalKeys: string[] = [];
+  try {
+    externalKeys = await kinocheckTrailerKeys(title.type, title.tmdbId);
+  } catch {}
+  const allTrailerKeys = Array.from(new Set([
+    ...externalKeys,
+    ...trailerVideos.map((video) => video.key as string),
+  ]));
+  const trailer = trailerVideos[0] || (allTrailerKeys[0] ? { key: allTrailerKeys[0] } : undefined);
+  const providerBuckets = detail["watch/providers"]?.results || {};
+  const providerMap = new Map<number, { id: number; name: string; logoPath?: string | null }>();
+  for (const region of ["ES", "US"]) {
+    const bucket = providerBuckets[region];
+    for (const provider of [...(bucket?.flatrate || []), ...(bucket?.rent || []), ...(bucket?.buy || [])]) {
+      if (!providerMap.has(provider.provider_id)) {
+        providerMap.set(provider.provider_id, {
+          id: provider.provider_id,
+          name: provider.provider_name,
+          logoPath: provider.logo_path || null,
+        });
+      }
+    }
+  }
   const logos = detail.images?.logos || [];
   const logo = logos.find((item) => item.iso_639_1 === "es" && item.file_path)
     || logos.find((item) => item.iso_639_1 === "en" && item.file_path)
@@ -452,8 +476,8 @@ export async function tmdbHydrateTitle(title: Title): Promise<Title> {
     seasons,
     imdbId: detail.external_ids?.imdb_id || detail.imdb_id || title.imdbId,
     trailerSlug: trailer?.key ? title.slug : undefined,
-    trailerKey: trailer?.key || title.trailerKey,
-    trailerKeys: trailerVideos.length ? trailerVideos.map((video) => video.key as string) : title.trailerKeys,
+    trailerKey: allTrailerKeys[0] || title.trailerKey,
+    trailerKeys: allTrailerKeys.length ? allTrailerKeys : title.trailerKeys,
     status: detail.status || title.status,
     lastAirDate: detail.last_air_date || title.lastAirDate,
     numberOfSeasons: detail.number_of_seasons || title.numberOfSeasons,
@@ -476,6 +500,7 @@ export async function tmdbHydrateTitle(title: Title): Promise<Title> {
       : title.createdBy,
     directors: directors.length ? directors : title.directors,
     writers: writers.length ? writers : title.writers,
+    watchProviders: providerMap.size ? Array.from(providerMap.values()).slice(0, 12) : title.watchProviders,
     collection: detail.belongs_to_collection
       ? {
           id: detail.belongs_to_collection.id,
