@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { HomePayload, TitleSummary } from "@/lib/types";
 import { apiUrl, formatRating, formatRuntime, mediaUrl } from "@/lib/utils";
@@ -11,6 +11,64 @@ import { Row } from "./Row";
 import { TopTen } from "./TopTen";
 import { Icon } from "./Icon";
 import { AsciiDust } from "./AsciiDust";
+import { TransitionLink } from "./TransitionLink";
+import { preloadImage } from "@/lib/motion";
+
+interface HeroScene {
+  key: string;
+  hero: TitleSummary;
+  trailerKey: string;
+  muted: boolean;
+  trailerVisible: boolean;
+}
+
+function heroTrailerSrc(trailerKey: string, muted: boolean) {
+  return `https://www.youtube.com/embed/${encodeURIComponent(trailerKey)}?autoplay=1&mute=${muted ? 1 : 0}&controls=0&loop=1&playlist=${encodeURIComponent(trailerKey)}&playsinline=1&modestbranding=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(typeof window !== "undefined" ? window.location.origin : "")}`;
+}
+
+function HeroLayer({
+  scene,
+  phase,
+  onReady,
+}: {
+  scene: HeroScene;
+  phase: "in" | "out" | "trailer" | "out-trailer";
+  onReady?: () => void;
+}) {
+  const hero = scene.hero;
+  const seed = `${hero.type}-${hero.id}`;
+  if (phase === "trailer" || phase === "out-trailer") {
+    if (!scene.trailerKey) return null;
+    return (
+      <div className={`pd-hero-layer ${phase === "trailer" ? "is-trailer" : "is-out-trailer"}`}>
+        <iframe
+          src={heroTrailerSrc(scene.trailerKey, scene.muted)}
+          title={`Tráiler de ${hero.title}`}
+          allow="autoplay; encrypted-media; picture-in-picture"
+          allowFullScreen
+          referrerPolicy="origin"
+          tabIndex={-1}
+          onLoad={onReady}
+          style={{ position: "absolute", top: "50%", left: "50%", width: "100%", height: "56.25vw", minHeight: "100%", transform: "translate(-50%, -50%)", border: 0, pointerEvents: "none" }}
+        />
+      </div>
+    );
+  }
+  return (
+    <div className={`pd-hero-layer ${phase === "in" ? "is-in" : "is-out"}`}>
+      <div className="stage-picture">
+        <div style={{ backgroundImage: `url("${mediaUrl(hero.backdropPath, "backdrop", 500, "webp", `${hero.type}-${hero.id}-b`)}")` }}>
+          <img
+            src={mediaUrl(hero.backdropPath, "backdrop", 1280, "webp", `${hero.type}-${hero.id}-b`)}
+            alt=""
+            decoding="async"
+            data-on="true"
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function HomeClient() {
   const [lang] = useLang();
@@ -32,9 +90,15 @@ export function HomeClient() {
   const [muted, setMuted] = useState(true);
   const [reelOpen, setReelOpen] = useState(false);
   const [fullTrailer, setFullTrailer] = useState(false);
+  const [trailerHeroKey, setTrailerHeroKey] = useState("");
+  const [outgoingScene, setOutgoingScene] = useState<HeroScene | null>(null);
+  const sceneRef = useRef<HeroScene | null>(null);
+  const outTimerRef = useRef<number>(0);
   const hero = heroes.length ? heroes[slideIndex % heroes.length] : null;
+  const sceneKey = hero ? `${hero.type}-${hero.id}` : "";
   const trailerKeys = hero?.trailerKeys?.length ? hero.trailerKeys : hero?.trailerKey ? [hero.trailerKey] : [];
   const trailerKey = trailerKeys[trailerIndex % Math.max(1, trailerKeys.length)] || "";
+  const trailerVisible = showTrailer && trailerHeroKey === sceneKey && Boolean(trailerKey);
 
   useEffect(() => {
     if (!heroes.length) return;
@@ -48,10 +112,38 @@ export function HomeClient() {
 
   useEffect(() => {
     setShowTrailer(false);
+    setTrailerHeroKey("");
     if (!trailerKey) return;
-    const timer = window.setTimeout(() => setShowTrailer(true), 2500);
+    const timer = window.setTimeout(() => {
+      setTrailerHeroKey(sceneKey);
+      setShowTrailer(true);
+    }, 2500);
     return () => window.clearTimeout(timer);
-  }, [trailerKey, slideIndex]);
+  }, [trailerKey, slideIndex, sceneKey]);
+
+  useEffect(() => {
+    if (!heroes.length) return;
+    const next = heroes[(slideIndex + 1) % heroes.length];
+    if (!next) return;
+    preloadImage(mediaUrl(next.backdropPath, "backdrop", 1280, "webp", `${next.type}-${next.id}-b`));
+    if (next.logoPath) preloadImage(mediaUrl(next.logoPath, "logo", 500, "webp", `${next.type}-${next.id}-logo`));
+  }, [heroes, slideIndex]);
+
+  const liveScene: HeroScene | null = hero
+    ? { key: sceneKey, hero, trailerKey, muted, trailerVisible }
+    : null;
+
+  useEffect(() => {
+    const previous = sceneRef.current;
+    if (previous && liveScene && previous.key !== liveScene.key) {
+      setOutgoingScene(previous);
+      window.clearTimeout(outTimerRef.current);
+      outTimerRef.current = window.setTimeout(() => setOutgoingScene(null), 820);
+    }
+    sceneRef.current = liveScene;
+  });
+
+  useEffect(() => () => window.clearTimeout(outTimerRef.current), []);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -99,6 +191,18 @@ export function HomeClient() {
     : "/buscar";
   const reel = heroes.length ? heroes : (data?.rows || []).flatMap((row) => row.items as TitleSummary[]).slice(0, 8);
   const seed = hero ? `${hero.type}-${hero.id}` : "featured";
+  const categories = useMemo(() => {
+    const counts = new Map<number, { id: number; name: string; count: number }>();
+    const all = [...heroes, ...(data?.rows || []).flatMap((row) => row.items as TitleSummary[])];
+    for (const item of all) {
+      for (const genre of item.genres || []) {
+        const current = counts.get(genre.id);
+        if (current) current.count += 1;
+        else counts.set(genre.id, { id: genre.id, name: genre.name, count: 1 });
+      }
+    }
+    return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 24);
+  }, [heroes, data]);
 
   return (
     <>
@@ -108,30 +212,35 @@ export function HomeClient() {
             <AsciiDust />
           </div>
           <div className="screen-art" aria-hidden="true">
-            {showTrailer && hero?.trailerKey ? (
-              <iframe
-                src={`https://www.youtube.com/embed/${encodeURIComponent(trailerKey)}?autoplay=1&mute=${muted ? 1 : 0}&controls=0&loop=1&playlist=${encodeURIComponent(trailerKey)}&playsinline=1&modestbranding=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(typeof window !== "undefined" ? window.location.origin : "")}`}
-                title={`Tráiler de ${hero.title}`}
-                allow="autoplay; encrypted-media; picture-in-picture"
-                allowFullScreen
-                referrerPolicy="origin"
-                tabIndex={-1}
-                style={{ position: "absolute", top: "50%", left: "50%", width: "100%", height: "56.25vw", minHeight: "100%", transform: "translate(-50%, -50%)", border: 0, pointerEvents: "none" }}
+            {hero && liveScene ? (
+              <HeroLayer
+                key={`in-${sceneKey}`}
+                scene={{ ...liveScene, trailerVisible: false }}
+                phase="in"
               />
-            ) : (
-              <div className="stage-picture">
-                {hero ? (
-                  <div style={{ backgroundImage: `url("${mediaUrl(hero.backdropPath, "backdrop", 500, "webp", `${hero.type}-${hero.id}-b`)}")` }}>
-                    <img
-                      src={mediaUrl(hero.backdropPath, "backdrop", 1280, "webp", `${hero.type}-${hero.id}-b`)}
-                      alt=""
-                      decoding="async"
-                      data-on="true"
-                    />
-                  </div>
-                ) : null}
-              </div>
-            )}
+            ) : null}
+            {outgoingScene ? (
+              outgoingScene.trailerVisible && outgoingScene.trailerKey ? (
+                <HeroLayer
+                  key={`out-trailer-${outgoingScene.key}`}
+                  scene={outgoingScene}
+                  phase="out-trailer"
+                />
+              ) : (
+                <HeroLayer
+                  key={`out-${outgoingScene.key}`}
+                  scene={outgoingScene}
+                  phase="out"
+                />
+              )
+            ) : null}
+            {hero && trailerVisible ? (
+              <HeroLayer
+                key={`trailer-${sceneKey}-${trailerKey}`}
+                scene={{ ...liveScene!, trailerKey, muted, trailerVisible: true }}
+                phase="trailer"
+              />
+            ) : null}
             <div className="screen-shade" />
           </div>
 
@@ -143,7 +252,7 @@ export function HomeClient() {
                 aria-label={paused ? "Play the slideshow" : "Pause the slideshow"}
                 onClick={() => setPaused((value) => !value)}
               >
-                <Icon name={paused ? "play" : "pause"} size={16} />
+                <Icon key={paused ? "play" : "pause"} name={paused ? "play" : "pause"} size={16} className="pd-icon-swap" />
                 <span className="tip" aria-hidden="true">{paused ? "Play" : "Pause"}</span>
               </button>
               <button
@@ -152,7 +261,7 @@ export function HomeClient() {
                 aria-label={muted ? "Unmute trailer" : "Mute trailer"}
                 onClick={() => setMuted((value) => !value)}
               >
-                <Icon name={muted ? "mute" : "volume"} size={16} />
+                <Icon key={muted ? "mute" : "volume"} name={muted ? "mute" : "volume"} size={16} className="pd-icon-swap" />
                 <span className="tip" aria-hidden="true">{muted ? "Unmute" : "Mute"}</span>
               </button>
               <button
@@ -168,7 +277,10 @@ export function HomeClient() {
                 type="button"
                 className="cap"
                 aria-label="Close preview"
-                onClick={() => setShowTrailer(false)}
+                onClick={() => {
+                  setShowTrailer(false);
+                  setTrailerHeroKey("");
+                }}
               >
                 <Icon name="close" size={16} />
                 <span className="tip" aria-hidden="true">Close</span>
@@ -187,7 +299,7 @@ export function HomeClient() {
           </div>
 
           <div className="screen-floor">
-            <div className="stage-copy">
+            <div className="stage-copy" key={sceneKey}>
               <h1>
                 {hero ? (
                   hero.logoPath ? (
@@ -210,12 +322,21 @@ export function HomeClient() {
                 <div>
                   {hero ? (
                     <>
-                      <p className="facts">
+                      <div className="facts">
                         <span className="facts-score">★ {formatRating(hero.rating)}</span>
                         <span>{hero.year}</span>
                         <span>{hero.type === "movie" ? "Movie" : "TV show"}</span>
-                        <span>{(hero.genres || []).map((genre) => genre.name).slice(0, 2).join(", ")}</span>
-                      </p>
+                        {(hero.genres || []).slice(0, 3).map((genre) => (
+                          <TransitionLink
+                            key={genre.id}
+                            href={`/genero/${genre.id}`}
+                            className="pd-genre-chip pd-genre-chip-sm"
+                            aria-label={`${t("genre")}: ${genre.name}`}
+                          >
+                            {genre.name}
+                          </TransitionLink>
+                        ))}
+                      </div>
                       <p className="stage-synopsis line-clamp-2">{hero.overview}</p>
                     </>
                   ) : null}
@@ -259,7 +380,7 @@ export function HomeClient() {
           </button>
         </div>
 
-        {(!showTrailer || reelOpen) ? (
+        {(!trailerVisible || reelOpen) ? (
         <div className="reel page-max page-x no-scrollbar" role="group" aria-label="Featured titles">
           {reel.map((item, index) => (
             <button
@@ -300,6 +421,26 @@ export function HomeClient() {
                 loading={false}
               />
             ))}
+        {categories.length > 0 ? (
+          <section className="pd-categories b-section page-max page-x w-full" aria-labelledby="pd-categories-title">
+            <div className="b-head">
+              <h2 className="title-section" id="pd-categories-title">
+                {t("exploreCategories")}
+              </h2>
+            </div>
+            <nav className="pd-category-list" aria-label={t("categories")}>
+              {categories.map((genre) => (
+                <TransitionLink
+                  key={genre.id}
+                  href={`/genero/${genre.id}`}
+                  className="pd-genre-chip"
+                >
+                  {genre.name}
+                </TransitionLink>
+              ))}
+            </nav>
+          </section>
+        ) : null}
       </div>
     </>
   );

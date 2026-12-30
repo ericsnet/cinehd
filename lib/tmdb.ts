@@ -361,12 +361,8 @@ const MAX_SEARCH_PERSIST = 250;
 
 function searchSummary(item: TmdbListItem, type: MediaType): Title {
   const key = `${type}-${item.id}`;
-  if (searchPersistKeys.has(key)) return persistSummary(item, type);
-  if (searchPersistKeys.size < MAX_SEARCH_PERSIST) {
-    searchPersistKeys.add(key);
-    return persistSummary(item, type);
-  }
-  return summaryOnly(item, type);
+  if (searchPersistKeys.size < MAX_SEARCH_PERSIST) searchPersistKeys.add(key);
+  return persistSummary(item, type);
 }
 
 export async function tmdbSearch(query: string): Promise<Title[]> {
@@ -553,7 +549,7 @@ export async function tmdbPerson(personId: number): Promise<PersonCredits | null
     const key = `${type}-${credit.id}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const title = summaryOnly({ ...credit, media_type: type }, type);
+    const title = persistSummary({ ...credit, media_type: type }, type);
     titles.push(title);
   }
   // Conservar también títulos locales que ya tuvieran a esta persona en el reparto.

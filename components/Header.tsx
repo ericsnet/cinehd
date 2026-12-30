@@ -7,6 +7,7 @@ import { Icon } from "./Icon";
 import { useUiStore } from "@/lib/ui";
 import { useLang } from "@/lib/client";
 import { translate } from "@/lib/i18n";
+import { transitionNavigate } from "./TransitionLink";
 
 const NAV = [
   { href: "/", key: "home" },
@@ -108,7 +109,7 @@ export function Header() {
                         width: event.currentTarget.offsetWidth,
                       });
                     }}
-                    onClick={() => router.push(item.href)}
+                    onClick={() => transitionNavigate(router, item.href)}
                   >
                     {t(item.key)}
                   </button>
@@ -138,7 +139,7 @@ export function Header() {
               className="b-face"
               aria-label="Inicio"
               title="Inicio"
-              onClick={() => router.push("/")}
+              onClick={() => transitionNavigate(router, "/")}
             >
               <Icon name="home" size={17} />
             </button>

@@ -7,11 +7,13 @@ export function Modal({
   title,
   subtitle,
   onClose,
+  closing = false,
   children,
 }: {
   title: string;
   subtitle?: string;
   onClose: () => void;
+  closing?: boolean;
   children: ReactNode;
 }) {
   useEffect(() => {
@@ -28,7 +30,7 @@ export function Modal({
 
   return (
     <div
-      className="modal-backdrop"
+      className={`modal-backdrop${closing ? " pd-exit" : ""}`}
       role="dialog"
       aria-modal="true"
       aria-label={title}

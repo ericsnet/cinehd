@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, type CSSProperties } from "react";
 import type { TitleSummary } from "@/lib/types";
 import { TitleCard } from "./TitleCard";
 import { Icon } from "./Icon";
@@ -21,9 +21,9 @@ export function Row({
     track.scrollBy({ left: direction * Math.max(320, track.clientWidth * 0.75), behavior: "smooth" });
   };
   return (
-    <section className="mx-auto max-w-[1200px]" aria-label={title}>
-      <div className="mb-3 flex items-center justify-between px-4">
-        <h3 className="text-[15px] font-semibold text-white/70">{title}</h3>
+    <section className="pd-row-section w-full" aria-label={title}>
+      <div className="pd-row-head mb-3 flex items-center justify-between">
+        <h3 className="text-[18px] font-semibold text-white/70">{title}</h3>
         <div className="flex items-center gap-2">
           <div className="flex gap-1">
             <button
@@ -45,17 +45,21 @@ export function Row({
           </div>
         </div>
       </div>
-      <div ref={trackRef} className="catalog-track scrollbar-hide flex gap-4 overflow-x-auto px-4 pb-2">
+      <div ref={trackRef} className="pd-row-track catalog-track scrollbar-hide flex overflow-x-auto pb-2">
         {loading
           ? Array.from({ length: 8 }).map((_, index) => (
               <div
                 key={index}
                 aria-hidden="true"
-                className="aspect-[2/3] w-[160px] flex-shrink-0 animate-pulse rounded-lg bg-white/[0.04]"
+                className="pd-card-slot skeleton aspect-[2/3] flex-shrink-0 rounded-lg"
               />
             ))
           : items.map((item, index) => (
-              <div key={`${item.type}-${item.id}`} className="w-[160px] flex-shrink-0 sm:w-[180px]">
+              <div
+                key={`${item.type}-${item.id}`}
+                className="pd-card-slot pd-stagger-item flex-shrink-0"
+                style={{ "--i": Math.min(index, 8) } as CSSProperties}
+              >
                 <TitleCard item={item} priority={index < 4} />
               </div>
             ))}

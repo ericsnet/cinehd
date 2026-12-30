@@ -111,7 +111,7 @@ export function WatchPartyClient({
           <span className="player-spacer" />
           <span className="party-code">Sala: {code || "…"}</span>
           <button type="button" className="party-copy" onClick={copyInvite}>
-            <Icon name="share" size={15} />
+            <Icon key={copied ? "check" : "share"} name={copied ? "check" : "share"} size={15} className="pd-icon-swap" />
             <span>{copied ? t("copied") : "Copiar invitación"}</span>
           </button>
         </div>

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiUrl, formatRating, mediaUrl } from "@/lib/utils";
 import { pushSearchHistory, readSearchHistory, useLang } from "@/lib/client";
@@ -10,6 +10,8 @@ import { translate } from "@/lib/i18n";
 import { Icon } from "./Icon";
 import { useUiStore } from "@/lib/ui";
 import type { TitleSummary } from "@/lib/types";
+import { transitionNavigate } from "./TransitionLink";
+import { usePresence } from "./usePresence";
 
 interface SearchResponse {
   q: string;
@@ -28,6 +30,8 @@ export function SearchOverlay() {
   const [history, setHistory] = useState<string[]>([]);
   const [active, setActive] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
+  const previewRef = useRef<HTMLElement>(null);
+  const { mounted, exiting } = usePresence(open, 190);
   const router = useRouter();
   const [lang] = useLang();
   const t = (key: string) => translate(lang, key);
@@ -100,11 +104,17 @@ export function SearchOverlay() {
         setHistory(readSearchHistory());
       }
       setOpen(false);
-      const navigate = () => router.push(detailHref(item));
-      if (typeof document !== "undefined" && "startViewTransition" in document) {
-        (document as Document & { startViewTransition: (cb: () => void) => void }).startViewTransition(navigate);
-      } else {
-        navigate();
+      const preview = previewRef.current;
+      const name = `pd-poster-${item.slug}`;
+      if (preview) preview.style.viewTransitionName = name;
+      const transition = transitionNavigate(router, detailHref(item));
+      if (transition) {
+        const clear = () => {
+          if (preview) preview.style.viewTransitionName = "";
+        };
+        void transition.finished.then(clear, clear);
+      } else if (preview) {
+        preview.style.viewTransitionName = "";
       }
     },
     [debounced, router, setOpen],
@@ -135,7 +145,7 @@ export function SearchOverlay() {
     }
   };
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const renderResult = (item: TitleSummary, index: number) => (
     <button
@@ -171,8 +181,8 @@ export function SearchOverlay() {
   const selected = flat[active >= 0 ? active : 0] || flat[0] || null;
 
   return (
-    <div className="fixed inset-0 z-[200] overflow-y-auto bg-black text-white" role="dialog" aria-modal="true" aria-label={t("search")}>
-      <div className="mx-auto flex min-h-full w-full max-w-[1400px] flex-col px-4 py-5 sm:px-8 sm:py-8">
+    <div className={`pd-search-overlay fixed inset-0 z-[200] overflow-y-auto bg-black text-white${exiting || !open ? " pd-exit" : ""}`} role="dialog" aria-modal="true" aria-label={t("search")}>
+      <div className="mx-auto flex min-h-full w-full max-w-none flex-col px-4 py-5 sm:px-8 sm:py-8">
         <div className="flex items-start gap-4 border-b border-white/20 pb-5">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <Icon name="search" size={28} className="shrink-0 text-white/50" />
@@ -206,7 +216,8 @@ export function SearchOverlay() {
                   <button
                     key={`${item.type}-${item.id}`}
                     type="button"
-                    className={`flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors ${selected && selected.id === item.id && selected.type === item.type ? "bg-white/[0.09]" : "hover:bg-white/[0.05]"}`}
+                    className={`pd-search-result flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors ${selected && selected.id === item.id && selected.type === item.type ? "bg-white/[0.09]" : "hover:bg-white/[0.05]"}`}
+                    style={{ "--i": Math.min(index, 8) } as CSSProperties}
                     onMouseEnter={() => setActive(index)}
                     onClick={() => go(item)}
                   >
@@ -234,10 +245,10 @@ export function SearchOverlay() {
             </div>
           </aside>
 
-          <section className="relative aspect-video min-h-[280px] overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.03]">
+          <section ref={previewRef} className="relative aspect-video min-h-[280px] overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.03]">
             {selected ? (
               <>
-                <img src={mediaUrl(selected.backdropPath || selected.posterPath, "backdrop", 1200, "webp", `${selected.type}-${selected.id}`)} alt="" className="h-full w-full object-cover" />
+                <img key={`${selected.type}-${selected.id}`} src={mediaUrl(selected.backdropPath || selected.posterPath, "backdrop", 1200, "webp", `${selected.type}-${selected.id}`)} alt="" className="pd-preview-img h-full w-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black via-black/10 to-transparent" />
                 <div className="absolute inset-x-0 bottom-0 p-5 sm:p-7">
                   {selected.logoPath ? (

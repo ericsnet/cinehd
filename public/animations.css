@@ -1,0 +1,785 @@
+/* Motion layer for /peliculas. Only transform/opacity are animated per frame. */
+
+:root {
+  --pd-enter: 420ms;
+  --pd-exit: 220ms;
+  --pd-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --pd-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --pd-card-w: clamp(185px, 14.5vw, 420px);
+}
+
+/* ------------------------------ full-width layout ------------------------- */
+html.beta .page-wrap,
+html.beta .site-footer {
+  max-width: none;
+}
+html.beta .b-nav:not([data-tight]) .b-nav-in {
+  width: 100%;
+  max-width: none;
+}
+html.beta .pd-row-section {
+  width: 100%;
+  max-width: none;
+}
+html.beta .pd-row-head,
+html.beta .pd-row-track {
+  padding-inline: clamp(16px, 3vw, 48px);
+}
+html.beta .pd-row-track {
+  gap: clamp(12px, 1vw, 20px);
+}
+html.beta .pd-card-slot {
+  width: var(--pd-card-w);
+}
+html.beta .grid-cards {
+  grid-template-columns: repeat(auto-fill, minmax(var(--pd-card-w), 1fr));
+  gap: clamp(12px, 1.1vw, 20px);
+}
+
+@media (min-width: 768px) {
+  html.beta .stage {
+    height: clamp(560px, min(calc(100vh - 76px), 82vw), 1080px);
+  }
+}
+
+/* ------------------------------ abanico top 10 ----------------------------- */
+html.beta .hand {
+  --w: clamp(145px, min(16cqw, (var(--room) - 300px) / 1.5), 258px);
+}
+html.beta .hand-card[data-on] .hand-lift {
+  transform: translateY(-8px) rotate(calc(var(--d) * var(--turn) * -1)) scale(1.025);
+}
+html.beta .hand-card[data-on="true"] .hand-lift {
+  animation: pdHandOut 0.56s cubic-bezier(0.22, 1.36, 0.36, 1) both;
+}
+@keyframes pdHandOut {
+  0% { transform: translateY(0) rotate(0deg) scale(1); }
+  58% { transform: translateY(-11px) rotate(calc(var(--d) * var(--turn) * -1)) scale(1.04); }
+  100% { transform: translateY(-8px) rotate(calc(var(--d) * var(--turn) * -1)) scale(1.025); }
+}
+html.beta .hand-glow {
+  top: 9%;
+  right: -3%;
+  bottom: -1%;
+  left: -3%;
+  opacity: 0.5;
+  filter: blur(26px) saturate(1.35) brightness(1.05);
+}
+html.beta .hand-card[data-on] .hand-rank {
+  transform: translate(-50%) scale(1.28);
+}
+
+/* ------------------------------ image guard ------------------------------- */
+html.beta img {
+  -webkit-user-drag: none;
+  user-drag: none;
+}
+html.beta a[target="_blank"] img,
+html.beta [data-allow-context-menu="true"] img {
+  -webkit-user-drag: auto;
+  user-drag: auto;
+}
+
+/* ------------------------------ route transitions ------------------------- */
+::view-transition-group(*) {
+  animation-duration: 560ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-old(*) {
+  animation-duration: 220ms;
+}
+::view-transition-new(*) {
+  animation-duration: 360ms;
+}
+
+/* ------------------------------ shared layers ----------------------------- */
+@keyframes pdFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes pdFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes pdRise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes pdScaleX {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes pdIconSwap {
+  from { opacity: 0; transform: scale(0.75); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes pdToastIn {
+  from { opacity: 0; transform: translate(-50%, 10px) scale(0.97); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+/* ------------------------------ hero / trailer ---------------------------- */
+html.beta .screen-art {
+  isolation: isolate;
+  z-index: 0;
+}
+html.beta .screen-art > .screen-shade {
+  z-index: 6;
+}
+html.beta .stage .screen-floor {
+  z-index: 3;
+}
+html.beta .stage .screen-corner {
+  z-index: 4;
+}
+html.beta .pd-hero-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transform-origin: center;
+}
+html.beta .pd-hero-layer .stage-picture {
+  position: absolute;
+  inset: 0;
+}
+html.beta .pd-hero-layer.is-in {
+  z-index: 2;
+  animation: pdHeroIn 760ms var(--pd-ease-out) both;
+}
+html.beta .pd-hero-layer.is-out {
+  z-index: 1;
+  animation: pdHeroOut 560ms var(--pd-ease-in) both;
+}
+html.beta .pd-hero-layer.is-trailer {
+  z-index: 4;
+  animation: pdTrailerIn 800ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+html.beta .pd-hero-layer.is-out-trailer {
+  z-index: 3;
+  animation: pdTrailerOut 420ms var(--pd-ease-in) both;
+}
+@keyframes pdHeroIn {
+  from { opacity: 0; transform: scale(1.055); }
+  to { opacity: 1; transform: scale(1.012); }
+}
+@keyframes pdHeroOut {
+  from { opacity: 1; transform: scale(1.012); }
+  to { opacity: 0; transform: scale(1.035); }
+}
+@keyframes pdTrailerIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes pdTrailerOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+html.beta .stage-copy h1 > span {
+  font-size: clamp(42px, 5.4vw, 84px);
+}
+html.beta .stage-synopsis {
+  font-size: 17px;
+}
+html.beta .facts {
+  font-size: 16px;
+}
+html.beta .stage-copy {
+  animation: pdHeroCopy 520ms var(--pd-ease-out) both;
+}
+@media (max-width: 767px) {
+  html.beta .stage-copy h1 > span {
+    font-size: clamp(36px, 10.5vw, 52px);
+  }
+  html.beta .stage-synopsis {
+    font-size: 14px;
+  }
+  html.beta .facts {
+    font-size: 13px;
+  }
+}
+html.beta .stage-copy > * {
+  animation-delay: 70ms !important;
+}
+html.beta .stage-copy > :nth-child(2) {
+  animation-delay: 130ms !important;
+}
+html.beta .stage-copy > :nth-child(3) {
+  animation-delay: 190ms !important;
+}
+@keyframes pdHeroCopy {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ------------------------------ cards / previews -------------------------- */
+html.beta .pd-card-preview {
+  animation: pdPreviewIn 220ms var(--pd-ease-out) both;
+  transform-origin: center bottom;
+}
+@keyframes pdPreviewIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.965); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+html.beta .pd-stagger-item {
+  animation: pdRise var(--pd-enter) var(--pd-ease-out) both;
+  animation-delay: calc(var(--i, 0) * 55ms);
+}
+html.beta .pd-stagger-children > * {
+  animation: pdRise var(--pd-enter) var(--pd-ease-out) both;
+}
+html.beta .pd-stagger-children > *:nth-child(1) { animation-delay: 0ms; }
+html.beta .pd-stagger-children > *:nth-child(2) { animation-delay: 55ms; }
+html.beta .pd-stagger-children > *:nth-child(3) { animation-delay: 110ms; }
+html.beta .pd-stagger-children > *:nth-child(4) { animation-delay: 165ms; }
+html.beta .pd-stagger-children > *:nth-child(5) { animation-delay: 220ms; }
+html.beta .pd-stagger-children > *:nth-child(6) { animation-delay: 275ms; }
+html.beta .pd-stagger-children > *:nth-child(7) { animation-delay: 330ms; }
+html.beta .pd-stagger-children > *:nth-child(n + 8) { animation-delay: 385ms; }
+html.beta .pd-stagger-children > *:nth-child(n) { animation-duration: 460ms; }
+
+html.beta .top10-actions {
+  transition: transform 320ms var(--pd-ease-out), opacity 220ms ease;
+  will-change: transform;
+}
+html.beta .pd-title-swap {
+  animation: pdRise 260ms var(--pd-ease-out) both;
+}
+
+/* ------------------------------ section / page titles --------------------- */
+html.beta .page-main > .kicker,
+html.beta .page-main > .page-title {
+  animation: pdRise 420ms var(--pd-ease-out) both;
+}
+html.beta .page-main > .page-title {
+  animation-delay: 60ms;
+  font-size: clamp(34px, 4.3vw, 50px);
+}
+html.beta .kicker {
+  font-size: 12px;
+}
+html.beta .page-sub {
+  font-size: 16px;
+}
+html.beta .title-section {
+  font-size: clamp(20px, 2vw, 30px);
+}
+html.beta .pd-empty {
+  animation: pdRise 420ms var(--pd-ease-out) both;
+}
+
+/* ------------------------------ detail page ------------------------------- */
+html.beta .pd-detail-banner {
+  width: 100%;
+  max-width: none;
+  margin: 0 0 18px !important;
+  height: clamp(560px, calc(100vh - 124px), 920px);
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 24px !important;
+  background: #08080a;
+  box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.95);
+  animation: pdBannerIn 680ms var(--pd-ease-out) both;
+}
+@media (max-width: 767px) {
+  html.beta .pd-detail-banner {
+    height: clamp(500px, calc(100svh - 104px), 760px);
+    border-radius: 20px !important;
+  }
+}
+html.beta .pd-hero-back {
+  position: absolute;
+  top: clamp(18px, 2.4vw, 30px);
+  left: clamp(18px, 2.4vw, 30px);
+  z-index: 6;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 8, 10, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #fff;
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  backdrop-filter: blur(14px) saturate(1.25);
+  transition: transform 180ms var(--pd-ease-out), background-color 180ms ease, border-color 180ms ease;
+}
+html.beta .pd-hero-back:hover {
+  background: rgba(8, 8, 10, 0.85);
+  border-color: rgba(255, 255, 255, 0.45);
+  transform: scale(1.05);
+}
+html.beta .pd-hero-back:active {
+  transform: scale(0.94);
+}
+html.beta .pd-hero-bottom {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 4;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: clamp(18px, 2.5vw, 32px);
+  padding: clamp(18px, 2.6vw, 34px);
+  padding-top: clamp(110px, 18vw, 220px);
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.94) 0%,
+    rgba(0, 0, 0, 0.72) 26%,
+    rgba(0, 0, 0, 0.28) 58%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+html.beta .pd-hero-bottom > * {
+  pointer-events: auto;
+}
+html.beta .pd-hero-left {
+  min-width: 0;
+  max-width: min(760px, 60%);
+}
+html.beta .pd-hero-title {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(34px, 4.3vw, 64px);
+  line-height: 0.98;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  text-shadow: 0 6px 30px rgba(0, 0, 0, 0.55);
+}
+html.beta .pd-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 14px;
+  color: #fff;
+  font-size: clamp(14px, 1.1vw, 16px);
+  line-height: 1.25;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
+}
+html.beta .pd-hero-meta > span {
+  white-space: nowrap;
+}
+html.beta .pd-hero-meta > span:last-child {
+  white-space: normal;
+}
+html.beta .pd-detail-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: clamp(10px, 1vw, 16px);
+  flex-shrink: 0;
+}
+html.beta .pd-watch {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  padding: 6px 22px 6px 6px;
+  border: 1px solid #fff;
+  border-radius: 9999px;
+  background: #fff;
+  color: #000;
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.85);
+  transition: transform 180ms var(--pd-ease-out), background-color 180ms ease;
+}
+html.beta .pd-watch:hover {
+  background: #f1f1f1;
+}
+html.beta .pd-watch:active {
+  transform: scale(0.96);
+}
+html.beta .pd-watch-disc {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #000;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+}
+html.beta .pd-ghost-btn {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  opacity: 0.92;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.75));
+  transition: transform 180ms var(--pd-ease-out), opacity 180ms ease;
+}
+html.beta .pd-ghost-btn:hover {
+  opacity: 1;
+  transform: scale(1.1);
+}
+html.beta .pd-ghost-btn:active {
+  transform: scale(0.92);
+}
+html.beta .pd-ghost-btn:disabled {
+  opacity: 0.4;
+  cursor: wait;
+}
+html.beta .pd-detail-secondary {
+  padding-inline: 4px;
+}
+html.beta .pd-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(12, 12, 14, 0.65);
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 15px;
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, transform 160ms var(--pd-ease-out);
+}
+html.beta .pd-secondary-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.36);
+  color: #fff;
+}
+html.beta .pd-secondary-btn:active {
+  transform: scale(0.96);
+}
+@media (max-width: 900px) {
+  html.beta .pd-hero-bottom {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  html.beta .pd-hero-left {
+    max-width: 100%;
+  }
+  html.beta .pd-detail-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+}
+@keyframes pdBannerIn {
+  from { opacity: 0; transform: scale(1.035); }
+  to { opacity: 1; transform: scale(1); }
+}
+html.beta .pd-detail-content {
+  animation: pdRise 520ms var(--pd-ease-out) 80ms both;
+}
+html.beta .pd-tab-underline {
+  transform-origin: left center;
+  animation: pdScaleX 240ms var(--pd-ease-out) both;
+}
+html.beta .pd-tab-panel {
+  animation: pdPanelIn 280ms var(--pd-ease-out) both;
+}
+@keyframes pdPanelIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+html.beta .pd-tab-button {
+  transition: color 180ms ease;
+}
+html.beta .pd-tab-button > span {
+  transform-origin: left center;
+  animation: pdScaleX 240ms var(--pd-ease-out) both;
+}
+html.beta .pd-toast {
+  animation: pdToastIn 220ms var(--pd-ease-out) both;
+}
+
+/* ------------------------------ modals / overlays ------------------------- */
+html.beta .modal-backdrop {
+  animation: pdOverlayIn 180ms ease both;
+}
+html.beta .modal-panel {
+  animation: pdModalIn 220ms var(--pd-ease-out) both;
+  transform-origin: center;
+}
+html.beta .modal-backdrop.pd-exit {
+  animation: pdOverlayOut 160ms var(--pd-ease-in) both;
+  pointer-events: none;
+}
+html.beta .modal-backdrop.pd-exit .modal-panel {
+  animation: pdModalOut 160ms var(--pd-ease-in) both;
+}
+@keyframes pdOverlayIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pdOverlayOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes pdModalIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes pdModalOut {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(4px) scale(0.97); }
+}
+
+html.beta .pd-search-overlay {
+  animation: pdSearchIn 260ms var(--pd-ease-out) both;
+  transform-origin: top center;
+}
+html.beta .pd-search-overlay.pd-exit {
+  animation: pdSearchOut 180ms var(--pd-ease-in) both;
+  pointer-events: none;
+}
+@keyframes pdSearchIn {
+  from { opacity: 0; transform: translateY(-10px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes pdSearchOut {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(-8px) scale(0.99); }
+}
+html.beta .pd-preview-img {
+  animation: pdPreviewImg 260ms var(--pd-ease-out) both;
+}
+@keyframes pdPreviewImg {
+  from { opacity: 0; transform: scale(1.025); }
+  to { opacity: 1; transform: scale(1); }
+}
+html.beta .pd-search-result {
+  animation: pdRise 320ms var(--pd-ease-out) both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+html.beta .pd-icon-swap {
+  animation: pdIconSwap 180ms var(--pd-ease-out) both;
+}
+
+/* ------------------------------ sources / lists --------------------------- */
+html.beta .source-item {
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms var(--pd-ease-out);
+}
+html.beta .source-item:hover {
+  transform: translateX(2px);
+}
+html.beta .list-row {
+  transition: transform 200ms var(--pd-ease-out), border-color 200ms ease;
+}
+html.beta .list-row:hover {
+  transform: translateY(-1px);
+}
+html.beta .progress-line i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--color-accent);
+  transform-origin: left center;
+  transition: transform 520ms var(--pd-ease-out);
+}
+
+/* ------------------------------ player / watch party ---------------------- */
+html.beta .player-shell {
+  animation: pdFadeIn 260ms ease both;
+}
+html.beta .player-stage video,
+html.beta .player-iframe {
+  animation: pdMediaIn 460ms var(--pd-ease-out) both;
+}
+@keyframes pdMediaIn {
+  from { opacity: 0; transform: scale(1.01); }
+  to { opacity: 1; transform: scale(1); }
+}
+html.beta .player-top,
+html.beta .player-controls {
+  transition: opacity 220ms var(--pd-ease-out), transform 220ms var(--pd-ease-out);
+}
+html.beta .player-shell.controls-hidden .player-top {
+  transform: translateY(-10px);
+}
+html.beta .player-shell.controls-hidden .player-controls {
+  transform: translateY(10px);
+}
+html.beta .player-buffer,
+html.beta .player-played {
+  width: 100% !important;
+  transform-origin: left center;
+  transition: transform 160ms linear;
+}
+html.beta .player-next {
+  animation: pdNextIn 280ms var(--pd-ease-out) both;
+}
+@keyframes pdNextIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+html.beta .player-hint {
+  transform: translate(-50%, -50%) translateY(6px);
+  transition: opacity 180ms ease, transform 180ms var(--pd-ease-out);
+}
+html.beta .player-hint.visible {
+  transform: translate(-50%, -50%);
+}
+html.beta .player-error {
+  animation: pdModalIn 260ms var(--pd-ease-out) both;
+}
+html.beta .party-code {
+  transition: color 200ms ease, transform 200ms var(--pd-ease-out);
+}
+html.beta .party-copy {
+  transition: border-color 180ms ease, color 180ms ease, transform 180ms var(--pd-ease-out);
+}
+html.beta .party-copy:active {
+  transform: scale(0.96);
+}
+
+/* ------------------------------ categories / genres ------------------------ */
+html.beta .pd-genre-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(12, 12, 14, 0.72);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  box-shadow: 0 8px 22px -12px rgba(0, 0, 0, 0.85), inset 0 1px rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  backdrop-filter: blur(12px) saturate(1.2);
+  transition: transform 180ms var(--pd-ease-out), background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+html.beta .pd-genre-chip:hover {
+  background: #fff;
+  border-color: #fff;
+  color: #000;
+  transform: translateY(-1px);
+}
+html.beta .pd-genre-chip:active {
+  transform: scale(0.96);
+}
+html.beta .pd-genre-chip:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+html.beta .pd-genre-chip-sm {
+  min-height: 30px;
+  padding: 0 11px;
+  font-size: 12.5px;
+}
+html.beta .pd-genre-chip-xs {
+  min-height: 26px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+html.beta .facts .pd-genre-chip {
+  margin-block: 2px;
+}
+html.beta .pd-hero-meta > a {
+  white-space: nowrap;
+}
+html.beta .pd-categories {
+  padding-top: 4px;
+  padding-bottom: 12px;
+  padding-inline: clamp(16px, 3vw, 48px);
+}
+html.beta .pd-category-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+html.beta .pd-detail-genres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+html.beta .pd-detail-genres-label {
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* ------------------------------ buttons / nav ----------------------------- */
+html.beta .btn:active:not(:disabled),
+html.beta .cap:active,
+html.beta .b-tools button:active,
+html.beta .play:active,
+html.beta .pd-detail-content button:active:not(:disabled),
+html.beta .pd-detail-content a:active {
+  transform: scale(0.96);
+}
+html.beta .pd-detail-content button,
+html.beta .pd-detail-content a {
+  transition: transform 160ms var(--pd-ease-out), background-color 180ms ease, color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+html.beta .seg-indicator {
+  transition: transform 220ms var(--pd-ease-out), width 220ms var(--pd-ease-out);
+}
+html.beta .b-nav[data-solid="true"] .b-nav-in {
+  transition: width 320ms var(--pd-ease-out), padding 320ms var(--pd-ease-out), background-color 260ms ease;
+}
+html.beta .b-wordmark span {
+  transition: transform 220ms var(--pd-ease-out), opacity 220ms ease;
+}
+html.beta .b-wordmark:hover span {
+  transform: translateY(-1px);
+}
+
+/* ------------------------------ reduced motion ---------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  html.beta .pd-hero-layer,
+  html.beta .stage-copy,
+  html.beta .pd-card-preview,
+  html.beta .pd-stagger-item,
+  html.beta .pd-stagger-children > *,
+  html.beta .pd-title-swap,
+  html.beta .page-main > .kicker,
+  html.beta .page-main > .page-title,
+  html.beta .pd-detail-banner,
+  html.beta .pd-detail-content,
+  html.beta .pd-tab-underline,
+  html.beta .pd-tab-button > span,
+  html.beta .pd-tab-panel,
+  html.beta .pd-toast,
+  html.beta .pd-search-overlay,
+  html.beta .pd-preview-img,
+  html.beta .pd-search-result,
+  html.beta .pd-icon-swap,
+  html.beta .player-shell,
+  html.beta .player-stage video,
+  html.beta .player-iframe,
+  html.beta .player-next,
+  html.beta .player-error,
+  html.beta .modal-backdrop,
+  html.beta .modal-panel {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+  }
+  html.beta .top10-actions,
+  html.beta .source-item,
+  html.beta .list-row,
+  html.beta .seg-indicator,
+  html.beta .player-top,
+  html.beta .player-controls {
+    transition-duration: 1ms !important;
+  }
+  html.beta .btn:active:not(:disabled),
+  html.beta .cap:active,
+  html.beta .b-tools button:active,
+  html.beta .play:active,
+  html.beta .pd-detail-content button:active:not(:disabled),
+  html.beta .pd-detail-content a:active,
+  html.beta .source-item:hover,
+  html.beta .list-row:hover,
+  html.beta .b-wordmark:hover span {
+    transform: none !important;
+  }
+  html.beta .modal-backdrop.pd-exit,
+  html.beta .pd-search-overlay.pd-exit {
+    opacity: 0;
+  }
+}

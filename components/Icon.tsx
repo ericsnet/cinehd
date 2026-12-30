@@ -19,6 +19,9 @@ type IconName =
   | "fullscreenExit"
   | "settings"
   | "share"
+  | "shareNodes"
+  | "people"
+  | "heart"
   | "close"
   | "chevronLeft"
   | "chevronRight"
@@ -48,6 +51,9 @@ const PATHS: Record<IconName, string> = {
   fullscreenExit: "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5",
   settings: "M4 6h16M4 12h16M4 18h16M9 4v4M15 10v4M8 16v4",
   share: "M15 5l6 6-6 6M21 11H10a6 6 0 0 0-6 6v2",
+  shareNodes: "M18 2.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8ZM6 9.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8ZM18 16.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8ZM8.1 10.9l7.8-4.3M8.1 13.1l7.8 4.3",
+  people: "M9 11.2a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3 20a6 6 0 0 1 12 0M16 11.2a2.6 2.6 0 1 0 0-5.2M16 14.4a5 5 0 0 1 5 5",
+  heart: "M12 20s-7-4.35-7-9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7 3.5C19 15.65 12 20 12 20Z",
   close: "M6 6l12 12M18 6 6 18",
   chevronLeft: "m14 6-6 6 6 6",
   chevronRight: "m10 6 6 6-6 6",

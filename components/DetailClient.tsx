@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Episode, Title } from "@/lib/types";
 import {
@@ -25,6 +25,8 @@ import { translate } from "@/lib/i18n";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 import { SourcePanel } from "./SourcePanel";
+import { TransitionLink } from "./TransitionLink";
+import { usePresence } from "./usePresence";
 
 const POSTER_WIDTHS = [240, 400, 600, 800, 1200];
 const BACKDROP_WIDTHS = [600, 800, 1200];
@@ -49,14 +51,22 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
   const [episodeSearch, setEpisodeSearch] = useState("");
   const [episodeSort, setEpisodeSort] = useState<"oldest" | "newest">("oldest");
   const [episodeView, setEpisodeView] = useState<"numbers" | "list" | "cards">("cards");
+  const trailerPresence = usePresence(trailerOpen, 160);
+  const sourcesPresence = usePresence(sourcesOpen, 180);
 
   const titleQuery = useQuery<Title>({
     queryKey: ["title", slug],
     queryFn: async () => {
-      const response = await fetch(apiUrl(`/api/titles/${encodeURIComponent(slug)}`));
-      if (!response.ok) throw new Error("notfound");
+      const response = await fetch(apiUrl(`/api/titles/${encodeURIComponent(slug)}`), {
+        cache: "no-store",
+      });
+      if (response.status === 404) throw new Error("notfound");
+      if (!response.ok) throw new Error("temporary");
       return (await response.json()) as Title;
     },
+    retry: (count, error) =>
+      !(error instanceof Error && error.message === "notfound") && count < 2,
+    retryDelay: (attempt) => Math.min(600 * (attempt + 1), 1800),
   });
 
   const title = titleQuery.data;
@@ -133,7 +143,13 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  if (titleQuery.isLoading) {
+  useEffect(() => {
+    if (!title || title.type === type) return;
+    const correct = title.type === "movie" ? "pelicula" : "serie";
+    router.replace(`/${correct}/${title.slug}${window.location.search || ""}`);
+  }, [title, type, router]);
+
+  if (titleQuery.isLoading || (titleQuery.isError && titleQuery.isFetching)) {
     return (
       <main className="page-wrap" style={{ paddingTop: 120 }}>
         <div className="detail-grid">
@@ -150,13 +166,26 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
     );
   }
 
-  if (titleQuery.isError || !title || title.type !== type) {
+  if (title && title.type !== type) {
+    return (
+      <main className="page-wrap page-main">
+        <div className="empty-state">
+          <strong>{t("loading")}</strong>
+        </div>
+      </main>
+    );
+  }
+
+  if (titleQuery.isError || !title) {
     return (
       <main className="page-wrap page-main">
         <div className="empty-state">
           <strong>{t("errorTitle")}</strong>
           {t("errorHint")}
-          <div style={{ marginTop: 14 }}>
+          <div style={{ marginTop: 14, display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
+            <button type="button" className="btn btn-small btn-primary" onClick={() => void titleQuery.refetch()}>
+              {t("retry")}
+            </button>
             <Link href="/" className="btn btn-small">
               {t("backHome")}
             </Link>
@@ -389,15 +418,21 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
         : b.episodeNumber - a.episodeNumber,
     );
 
+  const seasonCount = title.numberOfSeasons || seasons.length || 1;
+  const episodeCount =
+    title.numberOfEpisodes ||
+    seasons.reduce(
+      (total, item) => total + (item.episodeCount || item.episodes?.length || 0),
+      0,
+    );
+
   return (
     <>
       <main className="mx-auto w-full max-w-none px-3 pb-20 pt-20 sm:px-5 sm:pt-24 lg:px-6">
-        <Link href="/" className="mb-5 inline-flex items-center gap-2 text-[13px] text-white/50 transition-colors hover:text-white">
-          <Icon name="arrowLeft" size={16} />
-          Back
-        </Link>
-
-        <div className="relative mb-6 h-[clamp(180px,32vh,480px)] w-full sm:h-[clamp(260px,42vh,480px)] overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.03]">
+        <div
+          className="pd-detail-banner relative mb-5 w-full overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.03]"
+          style={{ viewTransitionName: `pd-poster-${title.slug}` }}
+        >
           <img
             src={mediaUrl(title.backdropPath || title.posterPath, "backdrop", 1600, "webp", `${seed}-hero`)}
             alt=""
@@ -405,99 +440,136 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
             height={1080}
             loading="eager"
             decoding="async"
-            className="mx-auto h-auto max-h-[82vh] w-full object-contain"
+            className="absolute inset-0 h-full w-full object-cover object-center"
           />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/10 to-transparent" />
-        </div>
-
-        <section className="relative z-10 -mt-36 overflow-hidden rounded-2xl border-0 bg-gradient-to-t from-black via-black/90 to-transparent p-4 sm:p-6 lg:p-8">
-          <div className="relative z-[1]">
-            <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-              <div className="min-w-0 max-w-[760px]">
-                <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-5xl">
-                  {title.logoPath ? (
-                    <img src={mediaUrl(title.logoPath, "logo", 500, "webp", `${seed}-logo`)} alt={title.title} className="block max-h-[118px] w-auto max-w-full object-contain object-left" />
-                  ) : (
-                    title.title
-                  )}
-                </h1>
-                <div className="mt-3.5 flex flex-wrap items-center gap-2.5 text-[13px] text-white/60">
-                  <span className="text-amber-400/80">★ {formatRating(title.rating)}</span>
-                  <span>{title.year}</span>
-                  <span>{title.type === "tv" ? `${title.numberOfSeasons || seasons.length || 1} Season${(title.numberOfSeasons || seasons.length || 1) === 1 ? "" : "s"}` : formatRuntime(title.runtime || 0)}</span>
-                  {title.certification ? <span>{title.certification}</span> : null}
-                  <span>{title.type === "movie" ? "Movie" : "TV show"}</span>
-                  <span className="text-white/45">{(title.genres || []).map((g) => g.name).join(", ")}</span>
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button type="button" className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-[14px] font-semibold text-black transition-colors hover:bg-white/90" onClick={openPlay}>
-                  <Icon name="play" size={16} />
-                  {title.type === "tv" ? `Watch S${season} E${playEpisode || 1}` : "Watch"}
-                </button>
-                {progress ? (
-                  <button type="button" className="inline-flex h-10 items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-4 text-[13px] text-white/80 transition-colors hover:bg-white/15 hover:text-white" onClick={() => { removeProgress(title.slug); setToast("Has dejado de ver este título."); }} title="Dejar de ver">
-                    <Icon name="close" size={16} />
-                    Dejar de ver
-                  </button>
-                ) : null}
-                {showDownloadButton ? (
-                  <button type="button" className="inline-flex h-10 items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-4 text-[13px] text-white/80 transition-colors hover:bg-white/15 hover:text-white" onClick={() => void movieAction("download")} disabled={movieBusy === "download"} title="Descargar">
-                    <Icon name="download" size={16} />
-                    Descargar
-                  </button>
-                ) : null}
-                <button type="button" className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-white/70 transition-colors hover:bg-white/15 hover:text-white" onClick={markWatched} aria-label="Marcar vista" title="Marcar vista">
-                  <Icon name="check" size={17} />
-                </button>
-                <button type="button" className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-white/70 transition-colors hover:bg-white/15 hover:text-white" onClick={() => watchlist.toggle(title.slug)} aria-label="My list" title="My list">
-                  <Icon name={watchlist.has(title.slug) ? "check" : "plus"} size={17} />
-                </button>
-                <button type="button" className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-white/70 transition-colors hover:bg-white/15 hover:text-white" onClick={() => setTrailerOpen(true)} aria-label="Trailer" title="Trailer">
-                  <Icon name="film" size={17} />
-                </button>
-                <button type="button" className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-white/70 transition-colors hover:bg-white/15 hover:text-white" onClick={share} aria-label="Copy link" title="Copy link">
-                  <Icon name="share" size={17} />
-                </button>
+          <TransitionLink href="/" className="pd-hero-back" aria-label="Back" title="Back">
+            <Icon name="arrowLeft" size={18} />
+          </TransitionLink>
+          <div className="pd-hero-bottom">
+            <div className="pd-hero-left">
+              <h1 className="pd-hero-title">
+                {title.logoPath ? (
+                  <img src={mediaUrl(title.logoPath, "logo", 500, "webp", `${seed}-logo`)} alt={title.title} className="block max-h-[112px] w-auto max-w-full object-contain object-left" />
+                ) : (
+                  title.title
+                )}
+              </h1>
+              <div className="pd-hero-meta">
+                <span>★ {formatRating(title.rating)}</span>
+                <span>{title.year}</span>
                 {title.type === "tv" ? (
-                  <Link href={`/ver/${title.type}/${title.slug}/sala`} className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-white/70 transition-colors hover:bg-white/15 hover:text-white" aria-label="Party" title="Party">
-                    <Icon name="user" size={17} />
-                  </Link>
-                ) : null}
+                  <>
+                    <span>{seasonCount} Season{seasonCount === 1 ? "" : "s"}</span>
+                    <span>{episodeCount} Episode{episodeCount === 1 ? "" : "s"}</span>
+                  </>
+                ) : (
+                  formatRuntime(title.runtime || 0) ? <span>{formatRuntime(title.runtime || 0)}</span> : null
+                )}
+                {title.certification ? <span>{title.certification}</span> : null}
+                <span>{title.type === "movie" ? "Movie" : "TV show"}</span>
+                {(title.genres || []).map((genre) => (
+                  <TransitionLink
+                    key={genre.id}
+                    href={`/genero/${genre.id}`}
+                    className="pd-genre-chip pd-genre-chip-sm"
+                    aria-label={`${t("genre")}: ${genre.name}`}
+                  >
+                    {genre.name}
+                  </TransitionLink>
+                ))}
               </div>
             </div>
+            <div className="pd-detail-actions">
+              <button type="button" className="pd-watch" onClick={openPlay}>
+                <span className="pd-watch-disc" aria-hidden="true">
+                  <Icon name="play" size={16} />
+                </span>
+                <span>{title.type === "tv" ? `Watch S${season} E${playEpisode || 1}` : "Watch"}</span>
+              </button>
+              <button type="button" className="pd-ghost-btn" onClick={() => watchlist.toggle(title.slug)} aria-label="My list" title="My list">
+                <Icon key={watchlist.has(title.slug) ? "check" : "plus"} name={watchlist.has(title.slug) ? "check" : "plus"} size={22} className="pd-icon-swap" />
+              </button>
+              {showDownloadButton ? (
+                <button type="button" className="pd-ghost-btn" onClick={() => void movieAction("download")} disabled={movieBusy === "download"} aria-label="Descargar" title="Descargar">
+                  <Icon name="download" size={22} />
+                </button>
+              ) : null}
+              <button type="button" className="pd-ghost-btn" onClick={() => setTrailerOpen(true)} aria-label="Trailer" title="Trailer">
+                <Icon name="film" size={22} />
+              </button>
+              <button type="button" className="pd-ghost-btn" onClick={share} aria-label="Copy link" title="Copy link">
+                <Icon name="shareNodes" size={22} />
+              </button>
+              <Link href={`/ver/${title.type}/${title.slug}/sala`} className="pd-ghost-btn" aria-label="Watch party" title="Watch party">
+                <Icon name="people" size={22} />
+              </Link>
+            </div>
+          </div>
+        </div>
 
-            <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="pd-detail-secondary mb-4 flex flex-wrap items-center gap-2">
+          {progress ? (
+            <button type="button" className="pd-secondary-btn" onClick={() => { removeProgress(title.slug); setToast("Has dejado de ver este título."); }} title="Dejar de ver">
+              <Icon name="close" size={15} />
+              Dejar de ver
+            </button>
+          ) : null}
+          <button type="button" className="pd-secondary-btn" onClick={markWatched} title="Marcar vista">
+            <Icon name="check" size={15} />
+            Marcar vista
+          </button>
+        </div>
+
+        <section className="pd-detail-content relative z-10 overflow-hidden rounded-2xl border-0 bg-gradient-to-t from-black via-black/90 to-transparent p-4 sm:p-6 lg:p-8">
+          <div className="relative z-[1]">
+            <div className="mt-0 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
               <div className="min-w-0">
                 {title.tagline ? <h2 className="text-xl font-bold tracking-tight text-white sm:text-2xl">{title.tagline}</h2> : null}
-                <p className={`mt-3 max-w-[720px] text-[16px] leading-relaxed text-white/65 ${expanded ? "" : "line-clamp-3"}`}>{title.overview || t("noDescription")}</p>
+                <p className={`mt-3 max-w-[720px] text-[19px] leading-relaxed text-white/65 ${expanded ? "" : "line-clamp-3"}`}>{title.overview || t("noDescription")}</p>
                 {title.overview && title.overview.length > 180 ? (
-                  <button type="button" className="mt-1 text-[12px] text-white/45 hover:text-white" onClick={() => setExpanded((value) => !value)}>
+                  <button type="button" className="mt-1 text-[14px] text-white/45 hover:text-white" onClick={() => setExpanded((value) => !value)}>
                     {expanded ? "Read less" : "Read more"}
                   </button>
                 ) : null}
 
+                {(title.genres || []).length > 0 ? (
+                  <nav className="pd-detail-genres mt-5" aria-label={t("genres")}>
+                    <span className="pd-detail-genres-label">{t("genres")}</span>
+                    <div className="flex flex-wrap gap-2">
+                      {(title.genres || []).map((genre) => (
+                        <TransitionLink
+                          key={genre.id}
+                          href={`/genero/${genre.id}`}
+                          className="pd-genre-chip"
+                        >
+                          {genre.name}
+                        </TransitionLink>
+                      ))}
+                    </div>
+                  </nav>
+                ) : null}
+
                 {(title.cast || []).length > 0 ? (
                   <div className="mt-8">
-                    <h3 className="mb-4 text-[15px] font-semibold text-white/75">Cast</h3>
+                    <h3 className="mb-4 text-[18px] font-semibold text-white/75">Cast</h3>
                     <div className="scrollbar-hide flex gap-5 overflow-x-auto pb-2">
                       {(title.cast || []).slice(0, 8).map((member) => (
                         <Link key={`${member.id}-${member.name}`} href={`/persona/${member.id}`} className="group w-[104px] shrink-0 text-center">
                           <span className="mx-auto block h-[96px] w-[96px] overflow-hidden rounded-full border border-white/10 bg-white/[0.06]">
                             <img src={mediaUrl(member.profilePath, "profile", 240, "webp", member.name)} alt={`Foto de ${member.name}`} width={240} height={240} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
                           </span>
-                          <span className="mt-2 block truncate text-[11px] text-white/75">{member.name}</span>
+                          <span className="mt-2 block truncate text-[13px] text-white/75">{member.name}</span>
                         </Link>
                       ))}
                       {(title.cast || []).length > 8 ? (
-                        <span className="flex h-[96px] w-[96px] shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-[12px] text-white/50">+{(title.cast || []).length - 8}</span>
+                        <span className="flex h-[96px] w-[96px] shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-[14px] text-white/50">+{(title.cast || []).length - 8}</span>
                       ) : null}
                     </div>
                   </div>
                 ) : null}
               </div>
 
-              <aside className="rounded-xl border border-white/[0.07] bg-black/30 p-4 text-[13px]">
+              <aside className="rounded-xl border border-white/[0.07] bg-black/30 p-4 text-[15px]">
                 {[
                   ["Score", `${formatRating(title.rating)}${title.voteCount ? ` from ${title.voteCount.toLocaleString()} votes` : ""}`],
                   title.type === "tv" ? ["Created by", (title.createdBy || []).join(", ")] : ["Directed by", (title.directors || []).join(", ")],
@@ -518,10 +590,10 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
                   ))}
                 {(title.watchProviders || []).length > 0 ? (
                   <div className="mt-4 border-t border-white/[0.06] pt-4">
-                    <p className="mb-2 text-[11px] uppercase tracking-wider text-white/35">Disponible en</p>
+                    <p className="mb-2 text-[13px] uppercase tracking-wider text-white/35">Disponible en</p>
                     <div className="flex flex-wrap gap-2">
                       {(title.watchProviders || []).map((provider) => (
-                        <span key={provider.id} className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.05] px-2 py-1.5 text-[12px] text-white/75" title={provider.name}>
+                        <span key={provider.id} className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.05] px-2 py-1.5 text-[14px] text-white/75" title={provider.name}>
                           {provider.logoPath ? (
                             <img src={mediaUrl(provider.logoPath, "logo", 120, "webp", provider.name)} alt="" width={22} height={22} className="h-[22px] w-[22px] rounded-md object-cover" loading="lazy" />
                           ) : null}
@@ -538,35 +610,35 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
 
         <div className="mt-8 flex items-center gap-6 border-b border-white/[0.07] px-1">
           {title.type === "tv" ? (
-            <button type="button" className={`relative pb-3 text-[14px] font-medium ${tab === "episodes" ? "text-white" : "text-white/40"}`} onClick={() => setTab("episodes")}>
+            <button type="button" className={`pd-tab-button relative pb-3 text-[17px] font-medium ${tab === "episodes" ? "text-white" : "text-white/40"}`} onClick={() => setTab("episodes")}>
               Episodes
-              {tab === "episodes" ? <span className="absolute inset-x-0 bottom-0 h-0.5 bg-white" /> : null}
+              {tab === "episodes" ? <span className="pd-tab-underline absolute inset-x-0 bottom-0 h-0.5 bg-white" /> : null}
             </button>
           ) : null}
-          <button type="button" className={`relative pb-3 text-[14px] font-medium ${tab === "more" ? "text-white" : "text-white/40"}`} onClick={() => setTab("more")}>
+          <button type="button" className={`pd-tab-button relative pb-3 text-[17px] font-medium ${tab === "more" ? "text-white" : "text-white/40"}`} onClick={() => setTab("more")}>
             More like this
-            {tab === "more" ? <span className="absolute inset-x-0 bottom-0 h-0.5 bg-white" /> : null}
+            {tab === "more" ? <span className="pd-tab-underline absolute inset-x-0 bottom-0 h-0.5 bg-white" /> : null}
           </button>
-          <button type="button" className={`relative pb-3 text-[14px] font-medium ${tab === "cast" ? "text-white" : "text-white/40"}`} onClick={() => setTab("cast")}>
+          <button type="button" className={`pd-tab-button relative pb-3 text-[17px] font-medium ${tab === "cast" ? "text-white" : "text-white/40"}`} onClick={() => setTab("cast")}>
             Cast
-            {tab === "cast" ? <span className="absolute inset-x-0 bottom-0 h-0.5 bg-white" /> : null}
+            {tab === "cast" ? <span className="pd-tab-underline absolute inset-x-0 bottom-0 h-0.5 bg-white" /> : null}
           </button>
         </div>
 
         {title.type === "tv" && tab === "episodes" ? (
-          <section className="mt-6">
+          <section className="pd-tab-panel mt-6" key="tab-episodes">
             <div className="flex flex-wrap items-center gap-3">
-              <select className="h-9 rounded-lg border border-white/10 bg-white/[0.05] px-3 text-[13px] text-white/75 outline-none" value={season} onChange={(event) => setSeason(Number(event.target.value))}>
+              <select className="h-9 rounded-lg border border-white/10 bg-white/[0.05] px-3 text-[15px] text-white/75 outline-none" value={season} onChange={(event) => setSeason(Number(event.target.value))}>
                 {seasons.map((item) => (
                   <option key={item.seasonNumber} value={item.seasonNumber}>{item.name || `Season ${item.seasonNumber}`}</option>
                 ))}
               </select>
-              <input value={episodeSearch} onChange={(event) => setEpisodeSearch(event.target.value)} placeholder="Find an episode" className="h-9 min-w-[220px] flex-1 rounded-lg border border-white/10 bg-white/[0.05] px-3 text-[13px] text-white outline-none placeholder:text-white/30" />
-              <select className="h-9 rounded-lg border border-white/10 bg-white/[0.05] px-3 text-[13px] text-white/75 outline-none" value={episodeSort} onChange={(event) => setEpisodeSort(event.target.value as "oldest" | "newest")}>
+              <input value={episodeSearch} onChange={(event) => setEpisodeSearch(event.target.value)} placeholder="Find an episode" className="h-9 min-w-[220px] flex-1 rounded-lg border border-white/10 bg-white/[0.05] px-3 text-[15px] text-white outline-none placeholder:text-white/30" />
+              <select className="h-9 rounded-lg border border-white/10 bg-white/[0.05] px-3 text-[15px] text-white/75 outline-none" value={episodeSort} onChange={(event) => setEpisodeSort(event.target.value as "oldest" | "newest")}>
                 <option value="oldest">Oldest</option>
                 <option value="newest">Newest</option>
               </select>
-              <div className="flex rounded-lg border border-white/10 bg-white/[0.04] p-1 text-[12px]">
+              <div className="flex rounded-lg border border-white/10 bg-white/[0.04] p-1 text-[14px]">
                 {(["numbers", "list", "cards"] as const).map((mode) => (
                   <button key={mode} type="button" className={`rounded-md px-2.5 py-1 capitalize ${episodeView === mode ? "bg-white text-black" : "text-white/50"}`} onClick={() => setEpisodeView(mode)}>{mode}</button>
                 ))}
@@ -575,26 +647,26 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
 
             {episodesQuery.isLoading ? (
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                {[0, 1, 2, 3].map((index) => <div key={index} className="h-28 animate-pulse rounded-xl bg-white/[0.04]" />)}
+                {[0, 1, 2, 3].map((index) => <div key={index} className="skeleton h-28 rounded-xl" />)}
               </div>
             ) : episodeView === "numbers" ? (
               <div className="mt-5 flex flex-wrap gap-2">
-                {filteredEpisodes.map((episode) => (
-                  <button key={episode.episodeNumber} type="button" className="grid h-10 w-10 place-items-center rounded-lg border border-white/10 bg-white/[0.05] text-[13px] text-white/75 hover:bg-white/15" onClick={() => { setSeason(season); router.replace(`/serie/${title.slug}?s=${season}&e=${episode.episodeNumber}&select=1`); }}>{episode.episodeNumber}</button>
+                {filteredEpisodes.map((episode, index) => (
+                  <button key={episode.episodeNumber} type="button" className="pd-stagger-item grid h-10 w-10 place-items-center rounded-lg border border-white/10 bg-white/[0.05] text-[15px] text-white/75 hover:bg-white/15" style={{ "--i": Math.min(index, 8) } as CSSProperties} onClick={() => { setSeason(season); router.replace(`/serie/${title.slug}?s=${season}&e=${episode.episodeNumber}&select=1`); }}>{episode.episodeNumber}</button>
                 ))}
               </div>
             ) : (
               <div className={`mt-5 grid gap-3 ${episodeView === "cards" ? "sm:grid-cols-2" : ""}`}>
-                {filteredEpisodes.map((episode) => (
-                  <article key={episode.episodeNumber} className="group flex gap-4 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3 transition-colors hover:bg-white/[0.05]">
+                {filteredEpisodes.map((episode, index) => (
+                  <article key={episode.episodeNumber} className="pd-stagger-item group flex gap-4 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3 transition-colors hover:bg-white/[0.05]" style={{ "--i": Math.min(index, 8) } as CSSProperties}>
                     <div className="relative h-[84px] w-[150px] shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
                       <img src={mediaUrl(episode.stillPath, "still", 400, "webp", `${title.slug}-s${season}e${episode.episodeNumber}`)} alt="" width={400} height={225} loading="lazy" decoding="async" className="mx-auto h-auto max-h-[82vh] w-full object-contain" />
-                      <span className="absolute left-2 top-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white/80">Episode {episode.episodeNumber}</span>
+                      <span className="absolute left-2 top-2 rounded bg-black/70 px-1.5 py-0.5 text-[12px] text-white/80">Episode {episode.episodeNumber}</span>
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h3 className="truncate text-[13px] font-semibold text-white/90">{episode.name}</h3>
-                      <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-white/45">{episode.overview}</p>
-                      <p className="mt-1 text-[11px] text-white/30">{episode.runtime ? `${episode.runtime} min` : ""}{episode.airDate ? ` · ${episode.airDate}` : ""}</p>
+                      <h3 className="truncate text-[16px] font-semibold text-white/90">{episode.name}</h3>
+                      <p className="mt-1 line-clamp-2 text-[14px] leading-relaxed text-white/45">{episode.overview}</p>
+                      <p className="mt-1 text-[13px] text-white/30">{episode.runtime ? `${episode.runtime} min` : ""}{episode.airDate ? ` · ${episode.airDate}` : ""}</p>
                     </div>
                     <button type="button" className="self-center rounded-full bg-white/10 p-2 text-white/70 transition-colors hover:bg-white hover:text-black" onClick={() => { setSeason(season); router.replace(`/serie/${title.slug}?s=${season}&e=${episode.episodeNumber}&select=1`); }} aria-label={`Play episode ${episode.episodeNumber}`}>
                       <Icon name="play" size={14} />
@@ -607,15 +679,15 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
         ) : null}
 
         {tab === "cast" ? (
-          <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <section className="pd-tab-panel pd-stagger-children mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" key="tab-cast">
             {(title.cast || []).map((member) => (
               <Link key={`${member.id}-${member.name}`} href={`/persona/${member.id}`} className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.025] p-3">
                 <span className="h-12 w-12 shrink-0 overflow-hidden rounded-full bg-white/[0.06]">
                   <img src={mediaUrl(member.profilePath, "profile", 240, "webp", member.name)} alt="" width={240} height={240} loading="lazy" decoding="async" className="mx-auto h-auto max-h-[82vh] w-full object-contain" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block truncate text-[13px] text-white/85">{member.name}</span>
-                  <span className="block truncate text-[11px] text-white/40">{member.character}</span>
+                  <span className="block truncate text-[15px] text-white/85">{member.name}</span>
+                  <span className="block truncate text-[13px] text-white/40">{member.character}</span>
                 </span>
               </Link>
             ))}
@@ -623,13 +695,13 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
         ) : null}
 
         {tab === "more" ? (
-          <section className="mt-6">
-            <p className="text-[13px] text-white/40">More titles coming from the catalogue.</p>
+          <section className="pd-tab-panel mt-6" key="tab-more">
+            <p className="text-[15px] text-white/40">More titles coming from the catalogue.</p>
           </section>
         ) : null}
       </main>
 
-      {sourcesOpen ? (
+      {sourcesPresence.mounted ? (
         <SourcePanel
           title={title}
           season={playSeason}
@@ -639,11 +711,12 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
           onPlay={onPlaySource}
           onClose={() => setSourcesOpen(false)}
           playLabel={t("play")}
+          closing={sourcesPresence.exiting}
         />
       ) : null}
 
-      {trailerOpen ? (
-        <Modal title={t("trailer")} subtitle={title.title} onClose={() => setTrailerOpen(false)}>
+      {trailerPresence.mounted ? (
+        <Modal title={t("trailer")} subtitle={title.title} onClose={() => setTrailerOpen(false)} closing={trailerPresence.exiting}>
           {title.trailerKey ? (
             <iframe
               className="trailer-video"
@@ -661,7 +734,7 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
       ) : null}
 
       {toast ? (
-        <div role="status" style={{ position: "fixed", left: "50%", bottom: 24, transform: "translateX(-50%)", zIndex: 300, padding: "10px 14px", borderRadius: 999, border: "1px solid var(--color-border)", background: "var(--color-surface)", fontSize: 13 }}>
+        <div className="pd-toast" role="status" style={{ position: "fixed", left: "50%", bottom: 24, transform: "translateX(-50%)", zIndex: 300, padding: "10px 14px", borderRadius: 999, border: "1px solid var(--color-border)", background: "var(--color-surface)", fontSize: 13 }}>
           {toast}
         </div>
       ) : null}

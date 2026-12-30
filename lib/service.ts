@@ -125,9 +125,26 @@ export async function getTitleBySlug(slug: string): Promise<Title | null> {
       const existing = allTitles().find((item) => item.tmdbId === id);
       if (existing) title = existing;
     }
+    if (!title) {
+      // Títulos vistos desde fichas de personas o búsquedas antiguas pueden
+      // no estar persistidos todavía: resolverlos por búsqueda y guardarlos.
+      try {
+        const query = slug.replace(/-\d{4}(?:-\d+)?$/, "").replace(/-/g, " ").trim();
+        if (query) {
+          const results = await tmdbSearch(query);
+          title = results.find((item) => item.slug === slug) || undefined;
+        }
+      } catch (error) {
+        console.error("[proxyhd] no se pudo resolver el slug:", slug, error);
+      }
+    }
   }
   if (!title) return null;
-  title = await tmdbHydrateTitle(title);
+  try {
+    title = await tmdbHydrateTitle(title);
+  } catch (error) {
+    console.error("[proxyhd] no se pudo hidratar el título:", slug, error);
+  }
   return title;
 }
 

@@ -776,8 +776,8 @@ export function PlayerClient({
               }}
               onMouseLeave={() => setHoverRatio(null)}
             >
-              <span className="player-buffer" style={{ width: `${bufferPct}%` }} />
-              <span className="player-played" style={{ width: `${progressPct}%` }} />
+              <span className="player-buffer" style={{ transform: `scaleX(${bufferPct / 100})` }} />
+              <span className="player-played" style={{ transform: `scaleX(${progressPct / 100})` }} />
               <span className="player-progress-thumb" style={{ left: `${progressPct}%` }} />
               {hoverRatio !== null ? (
                 <>
@@ -801,7 +801,7 @@ export function PlayerClient({
                 onClick={togglePlay}
                 aria-label={playing ? "Pausa" : "Reproducir"}
               >
-                <Icon name={playing ? "pause" : "play"} size={17} />
+                <Icon key={playing ? "pause" : "play"} name={playing ? "pause" : "play"} size={17} className="pd-icon-swap" />
               </button>
               <button
                 type="button"
@@ -842,7 +842,7 @@ export function PlayerClient({
                 ))}
               </select>
               <button type="button" className="player-btn" onClick={toggleMute} aria-label="Silenciar">
-                <Icon name={muted ? "mute" : "volume"} size={16} />
+                <Icon key={muted ? "mute" : "volume"} name={muted ? "mute" : "volume"} size={16} className="pd-icon-swap" />
               </button>
               <input
                 className="player-volume"
@@ -881,7 +881,7 @@ export function PlayerClient({
                 onClick={() => void toggleFullscreen()}
                 aria-label="Pantalla completa"
               >
-                <Icon name={fullscreen ? "fullscreenExit" : "fullscreen"} size={16} />
+                <Icon key={fullscreen ? "fullscreenExit" : "fullscreen"} name={fullscreen ? "fullscreenExit" : "fullscreen"} size={16} className="pd-icon-swap" />
               </button>
             </div>
           </div>

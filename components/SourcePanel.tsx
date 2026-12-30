@@ -17,6 +17,7 @@ export function SourcePanel({
   onPlay,
   onClose,
   playLabel,
+  closing = false,
 }: {
   title: Title;
   season?: number;
@@ -26,6 +27,7 @@ export function SourcePanel({
   onPlay: (sourceKey: string, url: string) => void;
   onClose: () => void;
   playLabel: string;
+  closing?: boolean;
 }) {
   const [lang] = useLang();
   const t = (key: string) => translate(lang, key);
@@ -67,7 +69,7 @@ export function SourcePanel({
   const activeSource = sources.find((source) => source.source === activeKey);
 
   return (
-    <Modal title={t("sources")} subtitle={title.title} onClose={onClose}>
+    <Modal title={t("sources")} subtitle={title.title} onClose={onClose} closing={closing}>
       <p className="modal-sub">{t("sourcesSub")}</p>
       {sourcesQuery.isLoading || filesQuery.isLoading ? (
         <div className="source-list">

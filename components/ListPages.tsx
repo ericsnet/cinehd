@@ -90,15 +90,15 @@ export function SearchPageClient() {
         </button>
       </form>
       {submitted.length < 2 ? (
-        <div className="empty-state">{t("searchHint")}</div>
+        <div className="empty-state pd-empty">{t("searchHint")}</div>
       ) : searchQuery.isLoading ? (
-        <div className="grid-cards">
+        <div className="grid-cards pd-stagger-children">
           {Array.from({ length: 8 }).map((_, index) => (
             <div className="skeleton skeleton-poster" key={index} />
           ))}
         </div>
       ) : results.length === 0 ? (
-        <div className="empty-state">
+        <div className="empty-state pd-empty">
           <strong>
             {t("searchEmpty")} «{submitted}»
           </strong>
@@ -108,7 +108,7 @@ export function SearchPageClient() {
           <p className="page-sub">
             {t("resultsFor")} «{submitted}» · {results.length}
           </p>
-          <div className="grid-cards">
+          <div className="grid-cards pd-stagger-children">
             {results.map((item) => (
               <TitleCard key={`${item.type}-${item.id}`} item={item} />
             ))}
@@ -136,18 +136,18 @@ export function WatchlistClient() {
       <p className="kicker">{t("myList")}</p>
       <h1 className="page-title">{t("watchlistTitle")}</h1>
       {watchlist.ids.length === 0 ? (
-        <div className="empty-state">
+        <div className="empty-state pd-empty">
           <strong>{t("watchlistEmpty")}</strong>
           {t("watchlistEmptyHint")}
         </div>
       ) : titles.length === 0 && queries.some((q) => q.isLoading) ? (
-        <div className="grid-cards">
+        <div className="grid-cards pd-stagger-children">
           {Array.from({ length: 4 }).map((_, index) => (
             <div key={index} className="skeleton skeleton-poster" />
           ))}
         </div>
       ) : (
-        <div className="grid-cards">
+        <div className="grid-cards pd-stagger-children">
           {titles.map((title) => (
             <TitleCard
               key={title.slug}
@@ -199,12 +199,12 @@ export function ContinueClient() {
       <p className="kicker">{t("continue")}</p>
       <h1 className="page-title">{t("continueTitle")}</h1>
       {entries.length === 0 ? (
-        <div className="empty-state">
+        <div className="empty-state pd-empty">
           <strong>{t("continueEmpty")}</strong>
           {t("continueEmptyHint")}
         </div>
       ) : (
-        <div className="list-table">
+        <div className="list-table pd-stagger-children">
           {entries.map((entry, index) => {
             const title = queries[index]?.data;
             const pct =
@@ -243,7 +243,7 @@ export function ContinueClient() {
                     · {Math.round(entry.time / 60)} min vistos
                   </p>
                   <div className="progress-line">
-                    <i style={{ width: `${pct}%` }} />
+                    <i style={{ transform: `scaleX(${pct / 100})` }} />
                   </div>
                 </div>
                 <Link href={href} className="btn btn-small btn-primary">
@@ -294,12 +294,12 @@ export function DownloadsClient() {
         {storedQuery.isLoading ? (
           <p className="mono">{t("loading")}</p>
         ) : items.length === 0 ? (
-          <div className="empty-state">
+          <div className="empty-state pd-empty">
             <strong>{t("downloadsEmpty")}</strong>
             {t("downloadsDisabled")}
           </div>
         ) : (
-          <div className="list-table">
+          <div className="list-table pd-stagger-children">
             {items.map((item) => (
               <article className="list-row" key={item.slug}>
                 <div className="list-row-main">
@@ -356,7 +356,7 @@ export function PersonaClient({ id }: { id: string }) {
       {query.isLoading ? (
         <div className="skeleton skeleton-line" style={{ width: 260, height: 42 }} />
       ) : !person ? (
-        <div className="empty-state">{t("personEmpty")}</div>
+        <div className="empty-state pd-empty">{t("personEmpty")}</div>
       ) : (
         <>
           <div style={{ display: "flex", alignItems: "center", gap: 18, marginBottom: 26 }}>
@@ -376,7 +376,7 @@ export function PersonaClient({ id }: { id: string }) {
               <p className="mono">{person.knownFor.length} {t("personTitles")}</p>
             </div>
           </div>
-          <div className="grid-cards">
+          <div className="grid-cards pd-stagger-children">
             {person.knownFor.map((item) => (
               <TitleCard key={`${item.type}-${item.id}`} item={item} />
             ))}
@@ -408,15 +408,15 @@ export function GenreClient({ id }: { id: string }) {
       <p className="kicker">{t("genrePage")}</p>
       <h1 className="page-title">{name}</h1>
       {query.isLoading ? (
-        <div className="grid-cards">
+        <div className="grid-cards pd-stagger-children">
           {Array.from({ length: 6 }).map((_, index) => (
             <div key={index} className="skeleton skeleton-poster" />
           ))}
         </div>
       ) : items.length === 0 ? (
-        <div className="empty-state">{t("searchEmpty")}</div>
+        <div className="empty-state pd-empty">{t("searchEmpty")}</div>
       ) : (
-        <div className="grid-cards">
+        <div className="grid-cards pd-stagger-children">
           {items.map((item) => (
             <TitleCard key={`${item.type}-${item.id}`} item={item} />
           ))}

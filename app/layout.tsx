@@ -67,6 +67,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="stylesheet" href="/css/island.css" />
         <link rel="stylesheet" href="/css/localify-page.css" />
         <link rel="stylesheet" href="/css/announcements.css" />
+        <link rel="stylesheet" href="/peliculas/animations.css" />
       </head>
       <body>
         <Providers>

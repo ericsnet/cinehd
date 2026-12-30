@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { hydrateServerState } from "@/lib/client";
 import { ClientGuard } from "./ClientGuard";
+import { ImageOpenGuard } from "./ImageOpenGuard";
 
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(
@@ -24,6 +25,7 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <ClientGuard />
+      <ImageOpenGuard />
       {children}
     </QueryClientProvider>
   );
