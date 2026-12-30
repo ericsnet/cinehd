@@ -39,6 +39,7 @@ export function Header() {
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+  const activeHref = (NAV.find((item) => isActive(item.href)) || NAV[0]).href;
 
   const placeIndicator = (href: string) => {
     const el = navRefs.current[href];
@@ -47,11 +48,8 @@ export function Header() {
   };
 
   useEffect(() => {
-    const active = NAV.find((item) => isActive(item.href));
-    const id = window.requestAnimationFrame(() => {
-      if (active) placeIndicator(active.href);
-      else setIndicator({ left: 0, width: 0 });
-    });
+    const active = NAV.find((item) => isActive(item.href)) || NAV[0];
+    const id = window.requestAnimationFrame(() => placeIndicator(active.href));
     return () => window.cancelAnimationFrame(id);
   }, [pathname, lang]);
 
@@ -71,9 +69,8 @@ export function Header() {
             className="hidden lg:block"
             onMouseLeave={() => {
               setHoveredHref(null);
-              const active = NAV.find((item) => isActive(item.href));
-              if (active) placeIndicator(active.href);
-              else setIndicator({ left: 0, width: 0 });
+              const active = NAV.find((item) => isActive(item.href)) || NAV[0];
+              placeIndicator(active.href);
             }}
           >
             <div className="b-links">
@@ -89,7 +86,7 @@ export function Header() {
               {NAV.map((item) => (
                 <div
                   key={item.href}
-                  data-active={hoveredHref === item.href || (!hoveredHref && isActive(item.href)) ? "true" : "false"}
+                  data-active={hoveredHref === item.href || (!hoveredHref && activeHref === item.href) ? "true" : "false"}
                 >
                   <button
                     ref={(el) => {

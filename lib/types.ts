@@ -118,6 +118,7 @@ export interface TitleSummary {
   overview: string;
   posterPath?: string | null;
   backdropPath?: string | null;
+  logoPath?: string | null;
   genres: Genre[];
   runtime?: number;
   certification?: string;

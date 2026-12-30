@@ -176,6 +176,7 @@ interface TmdbTitleDetail extends TmdbListItem {
   homepage?: string;
   created_by?: Array<{ name?: string }>;
   belongs_to_collection?: { id: number; name: string; poster_path?: string | null; backdrop_path?: string | null } | null;
+  images?: { logos?: Array<{ file_path?: string | null; iso_639_1?: string | null }> };
 }
 
 interface TmdbPersonDetail {
@@ -379,8 +380,9 @@ export async function tmdbHydrateTitle(title: Title): Promise<Title> {
   const endpoint = isTv ? `/tv/${title.tmdbId}` : `/movie/${title.tmdbId}`;
   const detail = await tmdbGet<TmdbTitleDetail>(endpoint, {
     append_to_response: isTv
-      ? "credits,content_ratings,videos,external_ids"
-      : "credits,release_dates,videos,external_ids",
+      ? "credits,content_ratings,videos,external_ids,images"
+      : "credits,release_dates,videos,external_ids,images",
+    include_image_language: "es,en,null",
   });
   if (!detail) return title;
   const cast: CastMember[] = (detail.credits?.cast || []).slice(0, 18).map((member) => ({
@@ -405,6 +407,10 @@ export async function tmdbHydrateTitle(title: Title): Promise<Title> {
   const trailer = (detail.videos?.results || []).find(
     (video) => video.site === "YouTube" && video.type === "Trailer",
   );
+  const logos = detail.images?.logos || [];
+  const logo = logos.find((item) => item.iso_639_1 === "es" && item.file_path)
+    || logos.find((item) => item.iso_639_1 === "en" && item.file_path)
+    || logos.find((item) => item.file_path);
   const crew = detail.credits?.crew || [];
   const directors = crew.filter((person) => person.job === "Director").map((person) => person.name).filter((name): name is string => Boolean(name));
   const writers = crew
@@ -427,6 +433,7 @@ export async function tmdbHydrateTitle(title: Title): Promise<Title> {
       : title.genres,
     posterPath: detail.poster_path || title.posterPath,
     backdropPath: detail.backdrop_path || title.backdropPath,
+    logoPath: logo?.file_path || title.logoPath,
     cast,
     seasons,
     imdbId: detail.external_ids?.imdb_id || detail.imdb_id || title.imdbId,

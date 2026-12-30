@@ -141,6 +141,7 @@ export function titleSummary(item: Title) {
     overview: item.overview,
     posterPath: item.posterPath || null,
     backdropPath: item.backdropPath || null,
+    logoPath: item.logoPath || null,
     genres: item.genres,
     runtime: item.runtime,
     certification: item.certification,

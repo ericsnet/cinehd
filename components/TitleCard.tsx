@@ -37,14 +37,23 @@ export function TitleCard({
           {item.type === "movie" ? "Película" : "Serie"}
         </span>
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-100 transition-opacity duration-200 md:opacity-0 md:group-hover:opacity-100" />
-        <div className="absolute inset-x-0 bottom-0 p-2.5 transition-all duration-200 md:translate-y-1 md:opacity-0 md:group-hover:translate-y-0 md:group-hover:opacity-100">
-          <p className="truncate text-xs font-medium">{item.title}</p>
-          <div className="mt-0.5 flex items-center justify-between text-[10px] text-white/50">
-            <span>{item.year}</span>
-            <span className="flex items-center gap-0.5 text-amber-400/70">★ {formatRating(item.rating)}</span>
-          </div>
-        </div>
       </Link>
+      <div className="mt-2 min-w-0">
+        {item.logoPath ? (
+          <img
+            src={mediaUrl(item.logoPath, "logo", 400, "webp", `${seed}-logo`)}
+            alt={item.title}
+            className="block h-7 max-w-full object-contain object-left"
+            loading="lazy"
+            decoding="async"
+          />
+        ) : (
+          <h3 className="truncate text-[13px] font-semibold text-white/90">{item.title}</h3>
+        )}
+        <p className="mt-1 truncate text-[10px] text-white/40">
+          {item.type === "movie" ? "Movie" : "TV show"} · {item.year} · <span className="text-amber-400/70">★ {formatRating(item.rating)}</span>
+        </p>
+      </div>
     </article>
   );
 }

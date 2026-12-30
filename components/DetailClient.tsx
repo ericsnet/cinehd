@@ -414,7 +414,13 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
           <div className="relative z-[1]">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
               <div className="min-w-0 max-w-[760px]">
-                <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-5xl">{title.title}</h1>
+                <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-5xl">
+                  {title.logoPath ? (
+                    <img src={mediaUrl(title.logoPath, "logo", 500, "webp", `${seed}-logo`)} alt={title.title} className="block max-h-[118px] w-auto max-w-full object-contain object-left" />
+                  ) : (
+                    title.title
+                  )}
+                </h1>
                 <div className="mt-3.5 flex flex-wrap items-center gap-2.5 text-[13px] text-white/60">
                   <span className="text-amber-400/80">★ {formatRating(title.rating)}</span>
                   <span>{title.year}</span>
@@ -449,7 +455,7 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
             <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
               <div className="min-w-0">
                 {title.tagline ? <h2 className="text-xl font-bold tracking-tight text-white sm:text-2xl">{title.tagline}</h2> : null}
-                <p className={`mt-3 max-w-[720px] text-[14px] leading-relaxed text-white/60 ${expanded ? "" : "line-clamp-3"}`}>{title.overview || t("noDescription")}</p>
+                <p className={`mt-3 max-w-[720px] text-[16px] leading-relaxed text-white/65 ${expanded ? "" : "line-clamp-3"}`}>{title.overview || t("noDescription")}</p>
                 {title.overview && title.overview.length > 180 ? (
                   <button type="button" className="mt-1 text-[12px] text-white/45 hover:text-white" onClick={() => setExpanded((value) => !value)}>
                     {expanded ? "Read less" : "Read more"}

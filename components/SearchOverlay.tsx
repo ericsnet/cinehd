@@ -162,82 +162,87 @@ export function SearchOverlay() {
     </button>
   );
 
-  let counter = 0;
-  const moviesStart = counter;
-  counter += results.movies.length;
-  const seriesStart = counter;
+  const flat = results.flat.length ? results.flat : trendingQuery.data?.results || [];
+  const selected = flat[active >= 0 ? active : 0] || flat[0] || null;
 
   return (
-    <div
-      className="search-overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("search")}
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) setOpen(false);
-      }}
-    >
-      <div className="search-box">
-        <div className="search-input-row">
-          <Icon name="search" size={18} />
-          <input
-            ref={inputRef}
-            className="search-input"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={onKeyDown}
-            placeholder={t("searchPlaceholder")}
-            aria-label={t("searchPlaceholder")}
-            autoComplete="off"
-          />
-          <button
-            type="button"
-            className="header-icon"
-            onClick={() => setOpen(false)}
-            aria-label="Cerrar búsqueda"
-          >
-            <Icon name="close" size={15} />
+    <div className="fixed inset-0 z-[200] overflow-y-auto bg-black text-white" role="dialog" aria-modal="true" aria-label={t("search")}>
+      <div className="mx-auto flex min-h-full w-full max-w-[1400px] flex-col px-4 py-5 sm:px-8 sm:py-8">
+        <div className="flex items-start gap-4 border-b border-white/20 pb-5">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <Icon name="search" size={28} className="shrink-0 text-white/50" />
+            <input
+              ref={inputRef}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={onKeyDown}
+              placeholder={t("searchPlaceholder")}
+              aria-label={t("searchPlaceholder")}
+              autoComplete="off"
+              className="min-w-0 flex-1 bg-transparent text-[clamp(28px,5vw,64px)] font-semibold leading-none tracking-[-0.04em] text-white outline-none placeholder:text-white/20"
+            />
+            <span className="h-[0.9em] w-[2px] animate-pulse bg-[var(--brand)]" aria-hidden="true" />
+          </div>
+          <button type="button" className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.06] text-white/70 transition-colors hover:bg-white/15 hover:text-white" onClick={() => setOpen(false)} aria-label="Cerrar búsqueda">
+            <Icon name="close" size={20} />
           </button>
         </div>
-        <div className="search-results">
-          {enabled && searchQuery.isFetching && results.flat.length === 0 ? (
-            <p className="mono" style={{ padding: "18px 12px" }}>{t("loading")}</p>
-          ) : enabled && results.flat.length === 0 ? (
-            <p className="mono" style={{ padding: "18px 12px" }}>
-              {t("searchEmpty")} «{debounced}»
-            </p>
-          ) : enabled ? (
-            <>
-              {results.movies.length > 0 && (
-                <p className="search-group-label">{t("movies")}</p>
+
+        <div className="mt-7 grid flex-1 gap-8 lg:grid-cols-[minmax(280px,380px)_minmax(0,1fr)]">
+          <aside className="min-w-0">
+            <h2 className="mb-4 text-[13px] font-medium text-white/45">Best matches</h2>
+            <div className="space-y-1">
+              {enabled && searchQuery.isFetching && results.flat.length === 0 ? (
+                <p className="text-[13px] text-white/35">{t("loading")}</p>
+              ) : enabled && results.flat.length === 0 ? (
+                <p className="text-[13px] text-white/35">{t("searchEmpty")} «{debounced}»</p>
+              ) : (
+                flat.map((item, index) => (
+                  <button
+                    key={`${item.type}-${item.id}`}
+                    type="button"
+                    className={`flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors ${selected && selected.id === item.id && selected.type === item.type ? "bg-white/[0.09]" : "hover:bg-white/[0.05]"}`}
+                    onMouseEnter={() => setActive(index)}
+                    onClick={() => go(item)}
+                  >
+                    <span className="h-[58px] w-[42px] shrink-0 overflow-hidden rounded-md bg-white/[0.06]">
+                      <img src={mediaUrl(item.posterPath, "poster", 240, "webp", `${item.type}-${item.id}`)} alt="" width={42} height={58} className="h-full w-full object-cover" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[14px] font-medium text-white/90">{item.title}</span>
+                      <span className="mt-0.5 block truncate text-[11px] text-white/40">
+                        {item.type === "movie" ? "Movie" : "TV show"} · {item.year} · ★ {formatRating(item.rating)}
+                      </span>
+                    </span>
+                  </button>
+                ))
               )}
-              {results.movies.map((item, i) => renderResult(item, moviesStart + i))}
-              {results.series.length > 0 && (
-                <p className="search-group-label">{t("series")}</p>
-              )}
-              {results.series.map((item, i) => renderResult(item, seriesStart + i))}
-            </>
-          ) : (
-            <>
-              {history.length > 0 && (
-                <>
-                  <p className="search-group-label">{t("searchHistory")}</p>
-                  <div className="search-history">
-                    {history.map((item) => (
-                      <button key={item} type="button" onClick={() => setQuery(item)}>
-                        {item}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-              <p className="search-group-label">{t("searchTrending")}</p>
-              {(trendingQuery.data?.results || []).map((item, i) => renderResult(item, i))}
-              {query.trim().length === 1 && (
-                <p className="mono" style={{ padding: "12px 14px" }}>{t("searchHint")}</p>
-              )}
-            </>
-          )}
+              {history.length > 0 && !enabled ? (
+                <div className="mt-6 flex flex-wrap gap-2">
+                  {history.slice(0, 6).map((item) => (
+                    <button key={item} type="button" className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[12px] text-white/55 hover:text-white" onClick={() => setQuery(item)}>
+                      {item}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          </aside>
+
+          <section className="relative min-h-[280px] overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.03]">
+            {selected ? (
+              <>
+                <img src={mediaUrl(selected.backdropPath || selected.posterPath, "backdrop", 1200, "webp", `${selected.type}-${selected.id}`)} alt="" className="h-full min-h-[280px] w-full object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black via-black/10 to-transparent" />
+                <div className="absolute inset-x-0 bottom-0 p-5 sm:p-7">
+                  <h3 className="text-[clamp(24px,4vw,52px)] font-bold leading-none tracking-[-0.04em] text-white drop-shadow-lg">{selected.title}</h3>
+                  <p className="mt-2 text-[13px] text-white/60">{selected.type === "movie" ? "Movie" : "TV show"} · {selected.year} · ★ {formatRating(selected.rating)}</p>
+                </div>
+              </>
+            ) : (
+              <div className="grid h-full min-h-[280px] place-items-center text-[13px] text-white/30">Escribe para buscar</div>
+            )}
+          </section>
         </div>
       </div>
     </div>
