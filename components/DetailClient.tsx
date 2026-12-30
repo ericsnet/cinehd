@@ -391,13 +391,13 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
 
   return (
     <>
-      <main className="mx-auto w-full max-w-[1200px] px-4 pb-20 pt-24 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-[1200px] px-4 pb-20 pt-20 sm:px-6 sm:pt-24 lg:px-8">
         <Link href="/" className="mb-5 inline-flex items-center gap-2 text-[13px] text-white/50 transition-colors hover:text-white">
           <Icon name="arrowLeft" size={16} />
           Back
         </Link>
 
-        <div className="relative mb-6 h-[clamp(260px,42vh,480px)] w-full overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.03]">
+        <div className="relative mb-6 h-[clamp(180px,32vh,480px)] w-full sm:h-[clamp(260px,42vh,480px)] overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.03]">
           <img
             src={mediaUrl(title.backdropPath || title.posterPath, "backdrop", 1600, "webp", `${seed}-hero`)}
             alt=""
@@ -410,7 +410,7 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/10 to-transparent" />
         </div>
 
-        <section className="relative overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] p-6 sm:p-8">
+        <section className="relative overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4 sm:p-6 lg:p-8">
           <div className="relative z-[1]">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
               <div className="min-w-0 max-w-[760px]">

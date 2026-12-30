@@ -496,3 +496,139 @@ html.beta .b-blocks > section {
   html.beta .b-blocks > section,
   html.beta .hand-card[data-on="true"] .hand-lift { animation: none !important; }
 }
+
+/* Mobile compatibility */
+@media (max-width: 767px) {
+  html.beta body {
+    padding-bottom: 64px;
+  }
+
+  html.beta .b-nav-in {
+    padding-inline: 16px;
+    height: 64px;
+  }
+
+  html.beta .b-wordmark .font-display {
+    font-size: 19px;
+  }
+
+  html.beta .b-tools > button:not(.b-seek):not(.b-face) {
+    display: none;
+  }
+
+  html.beta nav[aria-label="Navegación móvil"] {
+    display: flex !important;
+  }
+
+  html.beta .stage {
+    margin-top: 64px;
+  }
+
+  html.beta .screen {
+    margin-inline: 12px;
+  }
+
+  html.beta .screen-floor {
+    padding: 0 18px 24px;
+    gap: 14px;
+  }
+
+  html.beta .stage-copy h1 > span {
+    font-size: clamp(32px, 10vw, 46px);
+  }
+
+  html.beta .stage-synopsis {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  html.beta .screen-actions {
+    gap: 8px;
+  }
+
+  html.beta .play {
+    height: 40px;
+    padding-inline: 16px;
+  }
+
+  html.beta .play-words {
+    font-size: 13px;
+  }
+
+  html.beta .reel {
+    padding-inline: 16px;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  html.beta .frame {
+    width: 128px;
+    height: 76px;
+    flex: 0 0 auto;
+  }
+
+  html.beta .hand {
+    --w: clamp(118px, 30vw, 150px);
+    --turn: 3deg;
+    --drop: 2px;
+  }
+
+  html.beta .hand-cards {
+    height: calc(var(--w) * 1.5 + 90px);
+  }
+
+  html.beta .hand-card {
+    top: 42px;
+  }
+
+  html.beta .b-section,
+  html.beta .b-blocks > section {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  html.beta .b-head {
+    padding-inline: 0;
+  }
+
+  html.beta .title-section {
+    font-size: 18px;
+  }
+
+  html.beta .b-more {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  html.beta .screen {
+    margin-inline: 8px;
+  }
+
+  html.beta .screen-floor {
+    padding: 0 14px 18px;
+  }
+
+  html.beta .facts {
+    gap: 8px;
+    font-size: 11px;
+    flex-wrap: wrap;
+  }
+
+  html.beta .stage-synopsis {
+    -webkit-line-clamp: 2;
+  }
+
+  html.beta .screen-actions {
+    flex-wrap: wrap;
+  }
+
+  html.beta .hand {
+    --w: 112px;
+    --turn: 3.8deg;
+  }
+
+  html.beta .hand-cards {
+    height: 260px;
+  }
+}
