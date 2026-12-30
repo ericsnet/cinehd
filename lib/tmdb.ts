@@ -388,7 +388,7 @@ export async function tmdbSearch(query: string): Promise<Title[]> {
 
 export async function tmdbHydrateTitle(title: Title): Promise<Title> {
   if (!tmdbConfigured() || title.demo) return title;
-  if (title.cast.length > 0 && title.imdbId && (title.type === "movie" || title.seasons) && title.trailerKey && title.status) {
+  if (title.cast.length > 0 && title.imdbId && (title.type === "movie" || title.seasons) && title.trailerKey && title.trailerKeys?.length && title.status) {
     return title;
   }
   const isTv = title.type === "tv";
