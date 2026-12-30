@@ -90,6 +90,8 @@ export function PlayerClient({
   const lastSavedRef = useRef(0);
   const embedTimeRef = useRef(0);
   const embedDurationRef = useRef(0);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const pendingSeekRef = useRef<number | null>(null);
   const failedSourcesRef = useRef<Set<string>>(new Set());
 
   const season = Number(searchParams.get("s") || 1) || 1;
@@ -133,6 +135,20 @@ export function PlayerClient({
   });
 
   const title = titleQuery.data;
+
+  const getSavedEmbedProgress = useCallback(() => {
+    if (!title) return null;
+    const progress = readProgress()[title.slug];
+    if (!progress) return null;
+    const sameEpisode =
+      title.type !== "tv" || (progress.season === season && progress.episode === episode);
+    if (!sameEpisode) return null;
+    const time = Number(progress.time) || 0;
+    const duration = Number(progress.duration) || 0;
+    if (time <= 5) return null;
+    if (duration > 0 && time >= duration - 10) return null;
+    return { time, duration };
+  }, [title, season, episode]);
 
   const sourcesQuery = useQuery<SourceItem[]>({
     queryKey: ["sources", title?.tmdbId, type, season, episode],
@@ -182,6 +198,24 @@ export function PlayerClient({
 
   const isEmbed = Boolean(selectedSource && /embed/i.test(selectedSource.kind || ""));
   const party = searchParams.get("party") || "";
+  const sendEmbedSeek = useCallback(
+    (target: number) => {
+      const frame = iframeRef.current;
+      if (!frame?.contentWindow || !selectedSource) return;
+      if (selectedSource.url.includes("beamcube.top")) {
+        frame.contentWindow.postMessage(
+          { player: "beamcube", command: "seek", time: target },
+          "*",
+        );
+      } else if (selectedSource.url.includes("vidarium.st")) {
+        frame.contentWindow.postMessage(
+          { type: "vidarium", cmd: "seek", value: target },
+          "*",
+        );
+      }
+    },
+    [selectedSource],
+  );
   const embedUrl = useMemo(() => {
     if (!selectedSource || !isEmbed) return "";
     try {
@@ -189,11 +223,24 @@ export function PlayerClient({
       if (party) url.searchParams.set("party", party.slice(0, 120));
       url.searchParams.set("color", "c9f24d");
       url.searchParams.set("autoplay", "1");
+      if (selectedSource.url.includes("beamcube.top")) {
+        const saved = getSavedEmbedProgress();
+        if (saved) url.searchParams.set("start", String(Math.floor(saved.time)));
+      }
       return url.toString();
     } catch {
       return selectedSource.url;
     }
-  }, [selectedSource, isEmbed, party]);
+  }, [selectedSource, isEmbed, party, getSavedEmbedProgress]);
+
+  const maybeSeekEmbed = useCallback(() => {
+    const pending = pendingSeekRef.current;
+    const saved = getSavedEmbedProgress();
+    const target = pending != null ? pending : saved?.time ?? 0;
+    if (!Number.isFinite(target) || target <= 5) return;
+    pendingSeekRef.current = target;
+    sendEmbedSeek(target);
+  }, [getSavedEmbedProgress, sendEmbedSeek]);
 
   const currentEpisode = episodesQuery.data?.episodes.find(
     (item) => item.episodeNumber === episode,
@@ -236,6 +283,55 @@ export function PlayerClient({
     },
     [title, season, episode, currentEpisode],
   );
+
+  const saveEmbedProgress = useCallback(
+    (force = false) => {
+      if (!title) return;
+      const time = embedTimeRef.current;
+      if (!Number.isFinite(time) || time <= 0) return;
+      const now = Date.now();
+      if (!force && now - lastSavedRef.current < 5000) return;
+      const totalDuration =
+        Number.isFinite(embedDurationRef.current) && embedDurationRef.current > 0
+          ? embedDurationRef.current
+          : 0;
+      if (totalDuration > 0 && time >= totalDuration - 15) {
+        removeProgress(title.slug);
+        return;
+      }
+      lastSavedRef.current = now;
+      saveProgress({
+        titleSlug: title.slug,
+        type: title.type,
+        titleName: title.title,
+        season: title.type === "tv" ? season : undefined,
+        episode: title.type === "tv" ? episode : undefined,
+        episodeName: currentEpisode?.name,
+        time,
+        duration: totalDuration,
+        updatedAt: now,
+      });
+    },
+    [title, season, episode, currentEpisode],
+  );
+  useEffect(() => {
+    if (!isEmbed) return;
+    return () => {
+      saveEmbedProgress(true);
+    };
+  }, [isEmbed, selectedSource, saveEmbedProgress]);
+
+  useEffect(() => {
+    if (!isEmbed) return;
+    embedTimeRef.current = 0;
+    embedDurationRef.current = 0;
+    lastSavedRef.current = 0;
+    setCurrentTime(0);
+    setDuration(0);
+    setPlaying(false);
+    const saved = getSavedEmbedProgress();
+    pendingSeekRef.current = saved?.time ?? null;
+  }, [isEmbed, selectedSource, slug, season, episode, getSavedEmbedProgress]);
 
   const markFailed = useCallback(
     (sourceName: string) => {
@@ -369,49 +465,57 @@ export function PlayerClient({
   useEffect(() => {
     if (!isEmbed) return;
     const onMessage = (event: MessageEvent) => {
-      if (event.origin !== "https://vidarium.st") return;
+      const fromVidarium = event.origin === "https://vidarium.st";
+      const fromBeamcube = event.origin === "https://embed.beamcube.top";
+      if (!fromVidarium && !fromBeamcube) return;
       const data = event.data as {
         type?: string;
+        player?: string;
         event?: string;
         time?: number;
         duration?: number;
       } | null;
-      if (!data || data.type !== "vidarium") return;
-      const time = Number(data.time) || 0;
-      const duration = Number(data.duration) || 0;
-      if (duration > 0) embedDurationRef.current = duration;
-      if (time >= 0) embedTimeRef.current = time;
-      if (data.event === "play") {
+      if (!data) return;
+      if (fromVidarium && data.type !== "vidarium") return;
+      if (fromBeamcube && data.player !== "beamcube") return;
+
+      const eventName = String(data.event || "");
+      const time = Number(data.time);
+      const duration = Number(data.duration);
+      if (Number.isFinite(duration) && duration > 0) {
+        embedDurationRef.current = duration;
+        setDuration(duration);
+      }
+      if (Number.isFinite(time) && time >= 0) {
+        embedTimeRef.current = time;
+        setCurrentTime(time);
+        const pending = pendingSeekRef.current;
+        if (pending !== null && (eventName === "seeked" || Math.abs(time - pending) <= 5)) {
+          pendingSeekRef.current = null;
+        }
+      }
+
+      if (eventName === "ready" || eventName === "loadedmetadata") {
+        maybeSeekEmbed();
+        return;
+      }
+      if (eventName === "play") {
         setPlaying(true);
         showControls();
-      } else if (data.event === "pause") {
+      } else if (eventName === "pause") {
         setPlaying(false);
-      } else if (data.event === "time" || data.event === "seeked") {
-        setCurrentTime(time);
-        if (duration > 0) setDuration(duration);
+        saveEmbedProgress(true);
+      } else if (eventName === "time" || eventName === "seeked") {
         if (title) {
-          const totalDuration = duration || embedDurationRef.current;
-          if (totalDuration > 0 && time >= totalDuration - 15) {
+          const totalDuration =
+            Number.isFinite(duration) && duration > 0 ? duration : embedDurationRef.current;
+          if (totalDuration > 0 && Number.isFinite(time) && time >= totalDuration - 15) {
             removeProgress(title.slug);
           } else {
-            const now = Date.now();
-            if (now - lastSavedRef.current >= 5000) {
-              lastSavedRef.current = now;
-              saveProgress({
-                titleSlug: title.slug,
-                type: title.type,
-                titleName: title.title,
-                season: title.type === "tv" ? season : undefined,
-                episode: title.type === "tv" ? episode : undefined,
-                episodeName: currentEpisode?.name,
-                time,
-                duration: totalDuration,
-                updatedAt: now,
-              });
-            }
+            saveEmbedProgress(false);
           }
         }
-      } else if (data.event === "ended") {
+      } else if (eventName === "ended") {
         setPlaying(false);
         if (title) removeProgress(title.slug);
         if (type === "tv" && nextEpisode) setNextCountdown(8);
@@ -419,7 +523,18 @@ export function PlayerClient({
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [isEmbed, title, season, episode, currentEpisode, nextEpisode, type, showControls]);
+  }, [
+    isEmbed,
+    title,
+    season,
+    episode,
+    currentEpisode,
+    nextEpisode,
+    type,
+    showControls,
+    maybeSeekEmbed,
+    saveEmbedProgress,
+  ]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -660,6 +775,7 @@ export function PlayerClient({
           </div>
         ) : isEmbed && embedUrl ? (
           <iframe
+            ref={iframeRef}
             className="player-iframe"
             src={embedUrl}
             title={`Reproductor de ${title.title}`}
@@ -667,6 +783,7 @@ export function PlayerClient({
             allowFullScreen
             sandbox={`allow-scripts allow-same-origin allow-forms allow-presentation${allowPopups ? " allow-popups allow-popups-to-escape-sandbox" : ""}`}
             referrerPolicy="origin"
+            onLoad={() => maybeSeekEmbed()}
           />
         ) : (
           <video
