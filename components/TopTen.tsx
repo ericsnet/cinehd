@@ -93,7 +93,7 @@ export function TopTen({ rows }: { rows: HomeRow[] }) {
         className="top10-actions mt-4 max-w-[720px] text-left transition-all duration-300"
         style={{ marginLeft: `${actionLeft}px` }}
       >
-        <h3 className="truncate text-[clamp(24px,2.4vw,32px)] font-black uppercase leading-none tracking-[-0.03em] text-white">
+        <h3 className="truncate text-[clamp(30px,3vw,42px)] font-black uppercase leading-none tracking-[-0.03em] text-white">
           {activeItem.title}
         </h3>
         <p className="mt-2.5 flex flex-wrap items-center gap-3 text-[13px] text-white/60">

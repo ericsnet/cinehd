@@ -31,6 +31,7 @@ export function HomeClient() {
   const [trailerIndex, setTrailerIndex] = useState(0);
   const [muted, setMuted] = useState(true);
   const [reelOpen, setReelOpen] = useState(false);
+  const [fullTrailer, setFullTrailer] = useState(false);
   const hero = heroes.length ? heroes[slideIndex % heroes.length] : null;
   const trailerKeys = hero?.trailerKeys?.length ? hero.trailerKeys : hero?.trailerKey ? [hero.trailerKey] : [];
   const trailerKey = trailerKeys[trailerIndex % Math.max(1, trailerKeys.length)] || "";
@@ -42,6 +43,7 @@ export function HomeClient() {
 
   useEffect(() => {
     setTrailerIndex(0);
+    setFullTrailer(false);
   }, [hero?.trailerKey, slideIndex]);
 
   useEffect(() => {
@@ -69,13 +71,12 @@ export function HomeClient() {
   }, [trailerKeys.length]);
 
   useEffect(() => {
-    if (!heroes.length || paused) return;
-    if (showTrailer) return;
+    if (!heroes.length || paused || fullTrailer) return;
     const timer = window.setTimeout(() => {
       setSlideIndex((index) => (index + 1) % heroes.length);
-    }, 12000);
+    }, 15000);
     return () => window.clearTimeout(timer);
-  }, [heroes.length, slideIndex, paused, showTrailer]);
+  }, [heroes.length, slideIndex, paused, fullTrailer]);
 
   if (isError) {
     return (
@@ -187,7 +188,21 @@ export function HomeClient() {
 
           <div className="screen-floor">
             <div className="stage-copy">
-              <h1>{hero ? <span>{hero.title}</span> : null}</h1>
+              <h1>
+                {hero ? (
+                  hero.logoPath ? (
+                    <img
+                      src={mediaUrl(hero.logoPath, "logo", 500, "webp", `${seed}-logo`)}
+                      alt={hero.title}
+                      className="block max-h-[128px] w-auto max-w-full cursor-pointer object-contain object-left"
+                      draggable={false}
+                      onClick={() => setFullTrailer(true)}
+                    />
+                  ) : (
+                    <span className="cursor-pointer" onClick={() => setFullTrailer(true)}>{hero.title}</span>
+                  )
+                ) : null}
+              </h1>
               <svg viewBox="0 0 320 8" className="mt-3 h-2 w-[min(320px,60vw)]" aria-hidden="true">
                 <path pathLength="1" d="M2 5 C 80 1, 180 8, 318 3" fill="none" stroke="rgba(255,255,255,.45)" strokeWidth="1.5" style={{ strokeDasharray: 1, strokeDashoffset: 1, animation: "heroLine 1.4s cubic-bezier(.22,1,.36,1) .25s forwards" }} />
               </svg>
@@ -257,7 +272,7 @@ export function HomeClient() {
               aria-current={index === slideIndex % Math.max(1, heroes.length) ? "true" : undefined}
             >
               <span className="frame-still">
-                <img src={mediaUrl(item.posterPath || item.backdropPath, "poster", 500, "webp", `${item.type}-${item.id}`)} alt="" draggable={false} />
+                <img src={mediaUrl(item.backdropPath || item.posterPath, "backdrop", 500, "webp", `${item.type}-${item.id}`)} alt="" draggable={false} />
                 <span className="frame-title">
                   <span>{item.title}</span>
                 </span>

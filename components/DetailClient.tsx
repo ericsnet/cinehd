@@ -391,7 +391,7 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
 
   return (
     <>
-      <main className="mx-auto w-full max-w-[1200px] px-4 pb-20 pt-20 sm:px-6 sm:pt-24 lg:px-8">
+      <main className="mx-auto w-full max-w-none px-3 pb-20 pt-20 sm:px-5 sm:pt-24 lg:px-6">
         <Link href="/" className="mb-5 inline-flex items-center gap-2 text-[13px] text-white/50 transition-colors hover:text-white">
           <Icon name="arrowLeft" size={16} />
           Back
@@ -405,7 +405,7 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
             height={1080}
             loading="eager"
             decoding="async"
-            className="h-full w-full object-cover"
+            className="mx-auto h-auto max-h-[82vh] w-full object-contain"
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black via-black/10 to-transparent" />
         </div>
@@ -588,7 +588,7 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
                 {filteredEpisodes.map((episode) => (
                   <article key={episode.episodeNumber} className="group flex gap-4 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3 transition-colors hover:bg-white/[0.05]">
                     <div className="relative h-[84px] w-[150px] shrink-0 overflow-hidden rounded-lg bg-white/[0.06]">
-                      <img src={mediaUrl(episode.stillPath, "still", 400, "webp", `${title.slug}-s${season}e${episode.episodeNumber}`)} alt="" width={400} height={225} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                      <img src={mediaUrl(episode.stillPath, "still", 400, "webp", `${title.slug}-s${season}e${episode.episodeNumber}`)} alt="" width={400} height={225} loading="lazy" decoding="async" className="mx-auto h-auto max-h-[82vh] w-full object-contain" />
                       <span className="absolute left-2 top-2 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white/80">Episode {episode.episodeNumber}</span>
                     </div>
                     <div className="min-w-0 flex-1">
@@ -611,7 +611,7 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
             {(title.cast || []).map((member) => (
               <Link key={`${member.id}-${member.name}`} href={`/persona/${member.id}`} className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.025] p-3">
                 <span className="h-12 w-12 shrink-0 overflow-hidden rounded-full bg-white/[0.06]">
-                  <img src={mediaUrl(member.profilePath, "profile", 240, "webp", member.name)} alt="" width={240} height={240} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                  <img src={mediaUrl(member.profilePath, "profile", 240, "webp", member.name)} alt="" width={240} height={240} loading="lazy" decoding="async" className="mx-auto h-auto max-h-[82vh] w-full object-contain" />
                 </span>
                 <span className="min-w-0">
                   <span className="block truncate text-[13px] text-white/85">{member.name}</span>

@@ -694,27 +694,55 @@ html.beta .b-blocks > section:first-child {
 }
 
 html.beta .detail-banner {
-  width: 100vw !important;
+  width: 100% !important;
   max-width: none !important;
-  margin-left: calc(50% - 50vw) !important;
-  margin-right: calc(50% - 50vw) !important;
-  aspect-ratio: 2.4 / 1;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  aspect-ratio: auto !important;
   height: auto !important;
-  max-height: 72vh;
-  min-height: 340px;
+  max-height: none !important;
+  min-height: 0 !important;
   border-radius: 0 !important;
   margin-bottom: 0 !important;
+  background: #000;
 }
 html.beta .detail-banner + section {
   margin-top: -120px;
 }
 @media (max-width: 767px) {
   html.beta .detail-banner {
-    aspect-ratio: 16 / 10;
-    max-height: 56vh;
-    min-height: 280px;
+    aspect-ratio: auto;
+    max-height: none;
+    min-height: 0;
   }
   html.beta .detail-banner + section {
     margin-top: -72px;
   }
+}
+
+html.beta .page-max {
+  max-width: none !important;
+}
+html.beta .page-x {
+  --gutter: 24px;
+}
+html.beta .row-head {
+  padding-left: 24px;
+  padding-right: 24px;
+}
+html.beta .row-scroller {
+  padding-left: 24px;
+  padding-right: 24px;
+}
+html.beta .detail-banner {
+  width: 100vw !important;
+  max-width: none !important;
+  margin-left: calc(50% - 50vw) !important;
+  margin-right: calc(50% - 50vw) !important;
+  aspect-ratio: auto !important;
+  height: auto !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  border-radius: 0 !important;
+  margin-bottom: 0 !important;
 }
