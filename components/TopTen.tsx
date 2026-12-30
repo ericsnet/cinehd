@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import Link from "next/link";
+import { TransitionLink } from "./TransitionLink";
 import type { HomeRow, TitleSummary } from "@/lib/types";
 import { formatRating, imgSrcSet, mediaUrl } from "@/lib/utils";
 import { useWatchlist } from "@/lib/client";
@@ -58,7 +58,7 @@ export function TopTen({ rows }: { rows: HomeRow[] }) {
             </select>
           </span>
         </h2>
-        <Link className="b-more" href="/buscar">All charts</Link>
+        <TransitionLink className="b-more" href="/buscar">All charts</TransitionLink>
       </div>
 
       <div className="hand dark-island" data-deal="true" style={{ "--gaps": top.length - 1, "--at": 0, "--mid": (top.length - 1) / 2 } as CSSProperties}>
@@ -72,7 +72,7 @@ export function TopTen({ rows }: { rows: HomeRow[] }) {
                 const side = index - (top.length - 1) / 2;
                 return (
                   <li key={`${item.type}-${item.id}`} className="hand-card" data-on={active === index ? "true" : undefined} onMouseEnter={() => setActive(index)} style={{ "--i": index, "--side": side, zIndex: active === index ? 30 : 10 - index } as CSSProperties}>
-                    <Link className="hand-key" href={href(item)} aria-label={`${index + 1}. ${item.title}`}>
+                    <TransitionLink className="hand-key" href={href(item)} aria-label={`${index + 1}. ${item.title}`}>
                       <span className="hand-lift">
                         <span className="hand-rank" aria-hidden="true">{index + 1}</span>
                         <span className="hand-glow" style={{ backgroundImage: `url("${mediaUrl(item.backdropPath || item.posterPath, "backdrop", 185, "webp", seed)}")` }} />
@@ -80,7 +80,7 @@ export function TopTen({ rows }: { rows: HomeRow[] }) {
                           <img sizes="auto, 320px" srcSet={srcSet} src={src} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                         </span>
                       </span>
-                    </Link>
+                    </TransitionLink>
                   </li>
                 );
               })}
@@ -103,19 +103,19 @@ export function TopTen({ rows }: { rows: HomeRow[] }) {
           <span className="text-white/40">{activeItem.genres?.[0]?.name || ""}</span>
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-4">
-          <Link href={href(activeItem)} className="inline-flex h-12 items-center gap-3 rounded-full bg-white pl-1.5 pr-5 text-[15px] font-semibold text-black transition-transform duration-200 hover:scale-[1.02]">
+          <TransitionLink href={href(activeItem)} className="inline-flex h-12 items-center gap-3 rounded-full bg-white pl-1.5 pr-5 text-[15px] font-semibold text-black transition-transform duration-200 hover:scale-[1.02]">
             <span className="grid h-9 w-9 place-items-center rounded-full bg-black text-white">
               <Icon name="play" size={14} />
             </span>
             Watch
-          </Link>
+          </TransitionLink>
           <div className="inline-flex h-12 items-center gap-1 rounded-full border border-white/10 bg-white/[0.08] px-1.5">
             <button type="button" onClick={() => watchlist.toggle(activeItem.slug)} className="grid h-9 w-9 place-items-center rounded-full text-white/75 transition-colors hover:bg-white/15 hover:text-white" aria-label="Añadir a la lista">
               <Icon name={watchlist.has(activeItem.slug) ? "check" : "plus"} size={18} />
             </button>
-            <Link href={href(activeItem)} className="grid h-9 w-9 place-items-center rounded-full text-white/75 transition-colors hover:bg-white/15 hover:text-white" aria-label="Detalles">
+            <TransitionLink href={href(activeItem)} className="grid h-9 w-9 place-items-center rounded-full text-white/75 transition-colors hover:bg-white/15 hover:text-white" aria-label="Detalles">
               <Icon name="info" size={18} />
-            </Link>
+            </TransitionLink>
           </div>
         </div>
       </div>

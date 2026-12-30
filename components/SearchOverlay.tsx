@@ -100,7 +100,12 @@ export function SearchOverlay() {
         setHistory(readSearchHistory());
       }
       setOpen(false);
-      router.push(detailHref(item));
+      const navigate = () => router.push(detailHref(item));
+      if (typeof document !== "undefined" && "startViewTransition" in document) {
+        (document as Document & { startViewTransition: (cb: () => void) => void }).startViewTransition(navigate);
+      } else {
+        navigate();
+      }
     },
     [debounced, router, setOpen],
   );
