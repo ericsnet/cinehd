@@ -10,14 +10,24 @@ import { Icon } from "./Icon";
 export function TopTen({ items }: { items: TitleSummary[] }) {
   if (!items.length) return null;
   const top = items.slice(0, 10);
-  const [active, setActive] = useState<number | null>(null);
+  const [active, setActive] = useState<number>(0);
   const watchlist = useWatchlist();
-  const activeItem = active === null ? null : top[active];
+  const activeItem = top[active] || top[0] || null;
   return (
     <section className="b-section page-max page-x w-full" aria-label="Top 10 titles this week">
       <div className="b-head">
         <h2 className="title-section">
-          <span className="phrase">Top 10 <span className="text-white/35">this week</span></span>
+          <span className="phrase">
+            Top 10{" "}
+            <button type="button" className="inline-flex items-center gap-1 border-b border-white/20 pb-0.5 text-white/70">
+              titles
+              <span className="text-[10px]">∨</span>
+            </button>{" "}
+            <button type="button" className="inline-flex items-center gap-1 border-b border-white/20 pb-0.5 text-white/70">
+              this week
+              <span className="text-[10px]">∨</span>
+            </button>
+          </span>
         </h2>
         <Link className="b-more" href="/buscar">
           All charts
@@ -28,7 +38,7 @@ export function TopTen({ items }: { items: TitleSummary[] }) {
         data-deal="true"
         style={{ "--gaps": top.length - 1, "--at": 0, "--mid": (top.length - 1) / 2 } as CSSProperties}
       >
-        <div className="hand-turn no-scrollbar" onMouseLeave={() => setActive(null)}>
+        <div className="hand-turn no-scrollbar" onMouseLeave={() => setActive(0)}>
           <div className="hand-track">
             <ol className="hand-cards">
               {top.map((item, index) => {

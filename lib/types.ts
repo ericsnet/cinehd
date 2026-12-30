@@ -56,6 +56,7 @@ export interface Title {
   seasons?: Season[];
   trailerSlug?: string;
   trailerKey?: string;
+  trailerKeys?: string[];
   status?: string;
   lastAirDate?: string;
   numberOfSeasons?: number;

@@ -404,9 +404,10 @@ export async function tmdbHydrateTitle(title: Title): Promise<Title> {
           episodes: [],
         }))
     : undefined;
-  const trailer = (detail.videos?.results || []).find(
-    (video) => video.site === "YouTube" && video.type === "Trailer",
+  const trailerVideos = (detail.videos?.results || []).filter(
+    (video) => video.site === "YouTube" && video.key && ["Trailer", "Teaser"].includes(String(video.type || "")),
   );
+  const trailer = trailerVideos[0];
   const logos = detail.images?.logos || [];
   const logo = logos.find((item) => item.iso_639_1 === "es" && item.file_path)
     || logos.find((item) => item.iso_639_1 === "en" && item.file_path)
@@ -439,6 +440,7 @@ export async function tmdbHydrateTitle(title: Title): Promise<Title> {
     imdbId: detail.external_ids?.imdb_id || detail.imdb_id || title.imdbId,
     trailerSlug: trailer?.key ? title.slug : undefined,
     trailerKey: trailer?.key || title.trailerKey,
+    trailerKeys: trailerVideos.length ? trailerVideos.map((video) => video.key as string) : title.trailerKeys,
     status: detail.status || title.status,
     lastAirDate: detail.last_air_date || title.lastAirDate,
     numberOfSeasons: detail.number_of_seasons || title.numberOfSeasons,

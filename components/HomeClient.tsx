@@ -27,8 +27,11 @@ export function HomeClient() {
   const [slideIndex, setSlideIndex] = useState(0);
   const [showTrailer, setShowTrailer] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [trailerIndex, setTrailerIndex] = useState(0);
+  const [muted, setMuted] = useState(true);
   const hero = heroes.length ? heroes[slideIndex % heroes.length] : null;
-  const trailerKey = hero?.trailerKey || "";
+  const trailerKeys = hero?.trailerKeys?.length ? hero.trailerKeys : hero?.trailerKey ? [hero.trailerKey] : [];
+  const trailerKey = trailerKeys[trailerIndex % Math.max(1, trailerKeys.length)] || "";
 
   useEffect(() => {
     if (!heroes.length) return;
@@ -36,11 +39,29 @@ export function HomeClient() {
   }, [heroes.length]);
 
   useEffect(() => {
+    setTrailerIndex(0);
+  }, [hero?.trailerKey, slideIndex]);
+
+  useEffect(() => {
     setShowTrailer(false);
     if (!trailerKey) return;
     const timer = window.setTimeout(() => setShowTrailer(true), 2500);
     return () => window.clearTimeout(timer);
   }, [trailerKey, slideIndex]);
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== "https://www.youtube.com" && event.origin !== "https://www.youtube-nocookie.com") return;
+      try {
+        const data = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
+        if (data && (data.event === "onError" || data.event === "error")) {
+          setTrailerIndex((index) => (index + 1) % Math.max(1, trailerKeys.length));
+        }
+      } catch {}
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [trailerKeys.length]);
 
   useEffect(() => {
     if (!heroes.length || paused) return;
@@ -79,7 +100,7 @@ export function HomeClient() {
           <div className="screen-art" aria-hidden="true">
             {showTrailer && hero?.trailerKey ? (
               <iframe
-                src={`https://www.youtube.com/embed/${encodeURIComponent(hero.trailerKey)}?autoplay=1&mute=1&controls=0&loop=1&playlist=${encodeURIComponent(hero.trailerKey)}&playsinline=1&modestbranding=1&rel=0`}
+                src={`https://www.youtube.com/embed/${encodeURIComponent(trailerKey)}?autoplay=1&mute=${muted ? 1 : 0}&controls=0&loop=1&playlist=${encodeURIComponent(trailerKey)}&playsinline=1&modestbranding=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(typeof window !== "undefined" ? window.location.origin : "")}`}
                 title={`Tráiler de ${hero.title}`}
                 allow="autoplay; encrypted-media; picture-in-picture"
                 allowFullScreen
@@ -114,6 +135,24 @@ export function HomeClient() {
               >
                 <Icon name={paused ? "play" : "pause"} size={16} />
                 <span className="tip" aria-hidden="true">{paused ? "Play" : "Pause"}</span>
+              </button>
+              <button
+                type="button"
+                className="cap"
+                aria-label={muted ? "Unmute trailer" : "Mute trailer"}
+                onClick={() => setMuted((value) => !value)}
+              >
+                <Icon name={muted ? "mute" : "volume"} size={16} />
+                <span className="tip" aria-hidden="true">{muted ? "Unmute" : "Mute"}</span>
+              </button>
+              <button
+                type="button"
+                className="cap"
+                aria-label="Close preview"
+                onClick={() => setShowTrailer(false)}
+              >
+                <Icon name="close" size={16} />
+                <span className="tip" aria-hidden="true">Close</span>
               </button>
             </div>
           </div>
@@ -177,6 +216,14 @@ export function HomeClient() {
               </div>
             </div>
           </div>
+          <button
+            type="button"
+            aria-label="Scroll to next section"
+            onClick={() => window.scrollTo({ top: window.innerHeight * 0.8, behavior: "smooth" })}
+            className="absolute bottom-4 left-1/2 z-20 grid h-10 w-10 -translate-x-1/2 place-items-center rounded-full border border-white/15 bg-black/40 text-white/70 backdrop-blur-md transition-colors hover:bg-black/70 hover:text-white"
+          >
+            <span className="text-[18px] leading-none">↓</span>
+          </button>
         </div>
 
         <div className="reel page-max page-x no-scrollbar" role="group" aria-label="Featured titles">

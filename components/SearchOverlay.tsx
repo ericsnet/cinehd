@@ -179,7 +179,7 @@ export function SearchOverlay() {
               placeholder={t("searchPlaceholder")}
               aria-label={t("searchPlaceholder")}
               autoComplete="off"
-              className="min-w-0 flex-1 bg-transparent text-[clamp(28px,5vw,64px)] font-semibold leading-none tracking-[-0.04em] text-white outline-none placeholder:text-white/20"
+              className="min-w-0 flex-1 bg-transparent text-[clamp(38px,7vw,92px)] font-semibold leading-none tracking-[-0.04em] text-white outline-none placeholder:text-white/20"
             />
             <span className="h-[0.9em] w-[2px] animate-pulse bg-[var(--brand)]" aria-hidden="true" />
           </div>
@@ -188,7 +188,7 @@ export function SearchOverlay() {
           </button>
         </div>
 
-        <div className="mt-7 grid flex-1 gap-8 lg:grid-cols-[minmax(280px,380px)_minmax(0,1fr)]">
+        <div className="mt-7 grid flex-1 gap-8 lg:grid-cols-2">
           <aside className="min-w-0">
             <h2 className="mb-4 text-[13px] font-medium text-white/45">Best matches</h2>
             <div className="space-y-1">
@@ -229,10 +229,10 @@ export function SearchOverlay() {
             </div>
           </aside>
 
-          <section className="relative min-h-[280px] overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.03]">
+          <section className="relative aspect-video min-h-[280px] overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.03]">
             {selected ? (
               <>
-                <img src={mediaUrl(selected.backdropPath || selected.posterPath, "backdrop", 1200, "webp", `${selected.type}-${selected.id}`)} alt="" className="h-full min-h-[280px] w-full object-cover" />
+                <img src={mediaUrl(selected.backdropPath || selected.posterPath, "backdrop", 1200, "webp", `${selected.type}-${selected.id}`)} alt="" className="h-full w-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black via-black/10 to-transparent" />
                 <div className="absolute inset-x-0 bottom-0 p-5 sm:p-7">
                   <h3 className="text-[clamp(24px,4vw,52px)] font-bold leading-none tracking-[-0.04em] text-white drop-shadow-lg">{selected.title}</h3>
