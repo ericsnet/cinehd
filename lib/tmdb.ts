@@ -354,6 +354,19 @@ export async function tmdbRow(row: string): Promise<Title[]> {
   return out.slice(0, 20);
 }
 
+const searchPersistKeys = new Set<string>();
+const MAX_SEARCH_PERSIST = 250;
+
+function searchSummary(item: TmdbListItem, type: MediaType): Title {
+  const key = `${type}-${item.id}`;
+  if (searchPersistKeys.has(key)) return persistSummary(item, type);
+  if (searchPersistKeys.size < MAX_SEARCH_PERSIST) {
+    searchPersistKeys.add(key);
+    return persistSummary(item, type);
+  }
+  return summaryOnly(item, type);
+}
+
 export async function tmdbSearch(query: string): Promise<Title[]> {
   if (!tmdbConfigured()) return [];
   const data = await tmdbGet<{ results?: TmdbListItem[] }>("/search/multi", {
@@ -366,7 +379,7 @@ export async function tmdbSearch(query: string): Promise<Title[]> {
     if (!item?.id) continue;
     const type = typeOf(item);
     if (type !== "movie" && type !== "tv") continue;
-    out.push(summaryOnly(item, type));
+    out.push(searchSummary(item, type));
   }
   return out.slice(0, 20);
 }

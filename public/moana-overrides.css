@@ -646,3 +646,32 @@ html.beta .detail-banner img {
 html.beta .detail-banner:hover img {
   transform: scale(1.03);
 }
+
+html.beta .stage {
+  height: calc(100vh - 76px);
+  min-height: 560px;
+}
+html.beta .stage .screen {
+  height: 100%;
+}
+html.beta .stage .screen-art {
+  height: 100%;
+}
+html.beta .stage .screen-floor {
+  padding-bottom: 44px;
+}
+@media (max-width: 767px) {
+  html.beta .stage {
+    height: calc(100vh - 64px);
+    min-height: 520px;
+  }
+}
+
+html.beta .top10-actions {
+  transform: translateX(calc((var(--active, 0) - var(--mid, 0)) * 108px));
+}
+@media (max-width: 767px) {
+  html.beta .top10-actions {
+    transform: none;
+  }
+}

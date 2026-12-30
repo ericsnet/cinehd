@@ -45,7 +45,7 @@ export function Row({
           </div>
         </div>
       </div>
-      <div ref={trackRef} className="catalog-track scrollbar-hide flex gap-3 overflow-x-auto px-4 pb-2">
+      <div ref={trackRef} className="catalog-track scrollbar-hide flex gap-4 overflow-x-auto px-4 pb-2">
         {loading
           ? Array.from({ length: 8 }).map((_, index) => (
               <div

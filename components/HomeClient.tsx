@@ -159,20 +159,7 @@ export function HomeClient() {
 
           <div className="screen-floor">
             <div className="stage-copy">
-              <h1>
-                {hero ? (
-                  hero.logoPath ? (
-                    <img
-                      src={mediaUrl(hero.logoPath, "logo", 500, "webp", `${seed}-logo`)}
-                      alt={hero.title}
-                      className="block max-h-[128px] w-auto max-w-full object-contain object-left"
-                      draggable={false}
-                    />
-                  ) : (
-                    <span>{hero.title}</span>
-                  )
-                ) : null}
-              </h1>
+              <h1>{hero ? <span>{hero.title}</span> : null}</h1>
               <div className="stage-more">
                 <div>
                   {hero ? (
@@ -251,7 +238,7 @@ export function HomeClient() {
       </section>
 
       <div className="b-blocks">
-        <TopTen items={((data?.rows || []).find((row) => row.id === "trending")?.items || reel) as TitleSummary[]} />
+        <TopTen rows={data?.rows || []} />
         {isLoading && !data
           ? Array.from({ length: 3 }).map((_, index) => (
               <Row key={index} title="Cargando…" items={[]} loading />
