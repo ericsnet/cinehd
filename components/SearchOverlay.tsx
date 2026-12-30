@@ -10,7 +10,6 @@ import { translate } from "@/lib/i18n";
 import { Icon } from "./Icon";
 import { useUiStore } from "@/lib/ui";
 import type { TitleSummary } from "@/lib/types";
-import { transitionNavigate } from "./TransitionLink";
 import { usePresence } from "./usePresence";
 
 interface SearchResponse {
@@ -104,18 +103,7 @@ export function SearchOverlay() {
         setHistory(readSearchHistory());
       }
       setOpen(false);
-      const preview = previewRef.current;
-      const name = `pd-poster-${item.slug}`;
-      if (preview) preview.style.viewTransitionName = name;
-      const transition = transitionNavigate(router, detailHref(item));
-      if (transition) {
-        const clear = () => {
-          if (preview) preview.style.viewTransitionName = "";
-        };
-        void transition.finished.then(clear, clear);
-      } else if (preview) {
-        preview.style.viewTransitionName = "";
-      }
+      router.push(detailHref(item));
     },
     [debounced, router, setOpen],
   );

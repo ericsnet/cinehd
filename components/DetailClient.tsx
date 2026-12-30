@@ -429,10 +429,7 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
   return (
     <>
       <main className="mx-auto w-full max-w-none px-3 pb-20 pt-20 sm:px-5 sm:pt-24 lg:px-6">
-        <div
-          className="pd-detail-banner relative mb-5 w-full overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.03]"
-          style={{ viewTransitionName: `pd-poster-${title.slug}` }}
-        >
+        <div className="pd-detail-banner relative mb-5 w-full overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.03]">
           <img
             src={mediaUrl(title.backdropPath || title.posterPath, "backdrop", 1600, "webp", `${seed}-hero`)}
             alt=""
