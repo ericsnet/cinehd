@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { canWatchLiveTv, userFromRequest } from "@/lib/rights";
 import { proxyLiveResponse, verifyLiveToken } from "@/lib/live";
+import { BASE_PATH } from "@/lib/utils";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,14 +16,10 @@ export async function GET(request: Request) {
   if (!targetUrl) {
     return NextResponse.json({ error: "invalid-token" }, { status: 400 });
   }
-  const suffix = "/api/live/proxy";
-  const basePath = requestUrl.pathname.endsWith(suffix)
-    ? requestUrl.pathname.slice(0, -suffix.length)
-    : "";
   return proxyLiveResponse({
     targetUrl,
     range: request.headers.get("range"),
     accept: request.headers.get("accept"),
-    basePath,
+    basePath: BASE_PATH,
   });
 }
