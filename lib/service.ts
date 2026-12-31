@@ -1,4 +1,4 @@
-import type { HomePayload, HomeRow, Title } from "./types";
+import type { HomePayload, HomeRow, Title, TitleSummary } from "./types";
 import {
   allTitles,
   findTitleBySlug,
@@ -8,11 +8,13 @@ import {
   upsertTitle,
 } from "./store";
 import {
+  tmdbBrowse,
   tmdbConfigured,
   tmdbHydrateTitle,
   tmdbRow,
   tmdbSearch,
 } from "./tmdb";
+import { isAnimeTitle, type CatalogKind } from "./catalog";
 import { slugify } from "./utils";
 
 const ROW_IDS = ["trending", "popular", "top_rated", "upcoming"] as const;
@@ -168,32 +170,17 @@ export async function searchAll(query: string): Promise<Title[]> {
   return searchTitles(clean);
 }
 
-function isAnimeTitle(item: Title): boolean {
-  if (item.type !== "tv") return false;
-  const hasAnimation = item.genres.some(
-    (genre) => genre.id === 16 || /animaci[oó]n|animation/i.test(genre.name),
-  );
-  if (!hasAnimation) return false;
-  const japaneseLanguage = String(item.originalLanguage || "").toLowerCase() === "ja";
-  const japanCountry = (item.productionCountries || []).some((country) => /jap[oó]n|japan/i.test(country));
-  return japaneseLanguage || japanCountry;
-}
-
-export async function browseTitles(options: {
-  type?: string;
-  genre?: string;
-  year?: string;
-  sort?: string;
-  query?: string;
-  anime?: boolean;
-  page?: number;
-  lang?: string;
-}): Promise<{ items: ReturnType<typeof titleSummary>[]; page: number; totalPages: number }> {
-  let items = sortedTitles(options.sort || "popularity");
-  if (options.anime || options.type === "anime") {
+function localBrowse(
+  options: { type?: string; genre?: string; year?: string; sort?: string; query?: string; anime?: boolean },
+  kind: CatalogKind,
+  page: number,
+): { items: TitleSummary[]; page: number; totalPages: number } {
+  const sort = options.sort === "rating" || options.sort === "year" ? options.sort : "popularity";
+  let items = sortedTitles(sort);
+  if (kind === "anime") {
     items = items.filter(isAnimeTitle);
-  } else if (options.type === "movie" || options.type === "tv") {
-    items = items.filter((item) => item.type === options.type);
+  } else {
+    items = items.filter((item) => item.type === kind);
   }
   if (options.genre) {
     const wanted = options.genre.toLowerCase();
@@ -218,15 +205,46 @@ export async function browseTitles(options: {
     const year = Number(options.year);
     if (Number.isFinite(year)) items = items.filter((item) => item.year === year);
   }
-  const page = Math.max(1, Math.min(50, Number(options.page) || 1));
   const pageSize = 24;
   const start = (page - 1) * pageSize;
-  const slice = items.slice(start, start + pageSize);
   return {
-    items: slice.map(titleSummary),
+    items: items.slice(start, start + pageSize).map(titleSummary),
     page,
     totalPages: Math.max(1, Math.ceil(items.length / pageSize)),
   };
+}
+
+export async function browseTitles(options: {
+  type?: string;
+  genre?: string;
+  year?: string;
+  sort?: string;
+  query?: string;
+  anime?: boolean;
+  page?: number;
+  lang?: string;
+}): Promise<{ items: TitleSummary[]; page: number; totalPages: number }> {
+  const kind: CatalogKind =
+    options.anime || options.type === "anime" ? "anime" : options.type === "tv" ? "tv" : "movie";
+  const sort = options.sort === "rating" || options.sort === "year" ? options.sort : "popularity";
+  const page = Math.max(1, Math.min(500, Number(options.page) || 1));
+  if (tmdbConfigured()) {
+    try {
+      const remote = await tmdbBrowse({
+        kind,
+        genre: options.genre,
+        sort,
+        query: options.query,
+        page,
+      });
+      if (remote && (remote.items.length > 0 || page > 1)) {
+        return remote;
+      }
+    } catch (error) {
+      console.error("[proxyhd] no se pudo consultar TMDB para el catálogo:", error);
+    }
+  }
+  return localBrowse(options, kind, page);
 }
 
 export async function titleLabelToSlug(title: string, year?: number): Promise<string> {

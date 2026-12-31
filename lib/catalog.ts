@@ -65,3 +65,20 @@ export function catalogPath(kind: CatalogKind): string {
   if (kind === "anime") return "/anime";
   return "/series";
 }
+
+export function isAnimeTitle(item: {
+  genres?: Genre[];
+  originalLanguage?: string;
+  productionCountries?: string[];
+}): boolean {
+  const genres = item.genres || [];
+  const hasAnimation = genres.some(
+    (genre) => genre.id === 16 || /animaci[oó]n|animation/i.test(genre.name),
+  );
+  if (!hasAnimation) return false;
+  const japaneseLanguage = String(item.originalLanguage || "").toLowerCase() === "ja";
+  const japanCountry = (item.productionCountries || []).some((country) =>
+    /^(jp|jap[oó]n|japan)$/i.test(String(country).trim()),
+  );
+  return japaneseLanguage || japanCountry;
+}

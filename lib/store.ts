@@ -120,6 +120,17 @@ export function searchTitles(query: string): Title[] {
     .sort((a, b) => b.rating - a.rating);
 }
 
+export function resolveSummarySlug(
+  base: string,
+  tmdbId: number,
+  type: "movie" | "tv",
+): string {
+  const existing = findTitleByTmdbId(tmdbId, type);
+  if (existing) return existing.slug;
+  const conflict = getCatalog().some((item) => item.slug === base);
+  return conflict ? `${base}-${tmdbId}` : base;
+}
+
 export function sortedTitles(sort: string): Title[] {
   const items = [...getCatalog()];
   if (sort === "popularity") items.sort((a, b) => (b.popularity || 0) - (a.popularity || 0));

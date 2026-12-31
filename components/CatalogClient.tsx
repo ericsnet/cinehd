@@ -25,7 +25,8 @@ export function CatalogClient({ kind }: { kind: CatalogKind }) {
   const t = (key: string) => translate(lang, key);
   const genres = genresForCatalog(kind);
   const genre = searchParams.get("genre") || "";
-  const sort = searchParams.get("sort") || "popularity";
+  const rawSort = searchParams.get("sort") || "popularity";
+  const sort = rawSort === "rating" || rawSort === "year" ? rawSort : "popularity";
   const page = Math.max(1, Number(searchParams.get("page") || 1) || 1);
   const appliedQuery = searchParams.get("q") || "";
   const [query, setQuery] = useState(appliedQuery);
@@ -82,7 +83,6 @@ export function CatalogClient({ kind }: { kind: CatalogKind }) {
     { value: "popularity", label: t("popular") },
     { value: "rating", label: t("rating") },
     { value: "year", label: t("newest") },
-    { value: "title", label: t("sortTitle") },
   ];
 
   return (

@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Icon, type IconName } from "./Icon";
 import { useUiStore } from "@/lib/ui";
 import { useLang } from "@/lib/client";
 import { translate } from "@/lib/i18n";
 import { transitionNavigate } from "./TransitionLink";
-import { ANIME_GENRES, MOVIE_GENRES, TV_GENRES } from "@/lib/catalog";
-import type { Genre } from "@/lib/types";
+import { ANIME_GENRES, MOVIE_GENRES, TV_GENRES, isAnimeTitle } from "@/lib/catalog";
+import { apiUrl } from "@/lib/utils";
+import type { Genre, Title } from "@/lib/types";
 
 type NavItem = {
   href: string;
@@ -58,9 +60,39 @@ export function Header() {
     setMobileOpenHref(null);
   }, [pathname]);
 
-  const isActive = (href: string) =>
-    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
-  const activeHref = (NAV.find((item) => isActive(item.href)) || NAV[0]).href;
+  const detailMatch = pathname.match(/^\/(pelicula|serie)\/([^/]+)\/?$/);
+  const detailSlug = detailMatch ? decodeURIComponent(detailMatch[2]) : "";
+  const detailQuery = useQuery<Title>({
+    queryKey: ["title", detailSlug],
+    queryFn: async () => {
+      const response = await fetch(apiUrl(`/api/titles/${encodeURIComponent(detailSlug)}`), {
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error("title failed");
+      return (await response.json()) as Title;
+    },
+    enabled: Boolean(detailSlug),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+  const detailData = detailQuery.data;
+  const detailCategory = detailMatch
+    ? detailData
+      ? isAnimeTitle(detailData)
+        ? "/anime"
+        : detailData.type === "movie"
+          ? "/peliculas"
+          : "/series"
+      : detailMatch[1] === "pelicula"
+        ? "/peliculas"
+        : "/series"
+    : null;
+
+  const isActive = (href: string) => {
+    if (detailCategory) return href === detailCategory;
+    return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+  };
+  const activeHref = detailCategory || (NAV.find((item) => isActive(item.href)) || NAV[0]).href;
 
   const placeIndicator = (href: string) => {
     const el = navRefs.current[href];
@@ -70,10 +102,9 @@ export function Header() {
   };
 
   useEffect(() => {
-    const active = NAV.find((item) => isActive(item.href)) || NAV[0];
-    const id = window.requestAnimationFrame(() => placeIndicator(active.href));
+    const id = window.requestAnimationFrame(() => placeIndicator(activeHref));
     return () => window.cancelAnimationFrame(id);
-  }, [pathname, lang]);
+  }, [activeHref, pathname, lang]);
 
   const mobileItem = NAV.find((item) => item.href === mobileOpenHref && item.genres?.length);
 
@@ -94,8 +125,7 @@ export function Header() {
             onMouseLeave={() => {
               setHoveredHref(null);
               setOpenMenuHref(null);
-              const active = NAV.find((item) => isActive(item.href)) || NAV[0];
-              placeIndicator(active.href);
+              placeIndicator(activeHref);
             }}
           >
             <div className="b-links">

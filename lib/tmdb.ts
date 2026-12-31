@@ -1,5 +1,6 @@
-import type { CastMember, Episode, Genre, MediaType, Season, Title } from "./types";
-import { allTitles, findTitleByTmdbId, sortedTitles, upsertTitle } from "./store";
+import type { CastMember, Episode, Genre, MediaType, Season, Title, TitleSummary } from "./types";
+import { allTitles, findTitleByTmdbId, resolveSummarySlug, sortedTitles, upsertTitle } from "./store";
+import { MOVIE_GENRES, TV_GENRES } from "./catalog";
 import { slugify } from "./utils";
 import { kinocheckTrailerKeys } from "./kinocheck";
 
@@ -106,6 +107,8 @@ interface TmdbListItem {
   backdrop_path?: string | null;
   adult?: boolean;
   character?: string;
+  original_language?: string;
+  origin_country?: string[];
 }
 
 interface TmdbCredits {
@@ -251,6 +254,8 @@ function mapListItem(item: TmdbListItem, forcedType?: MediaType): Title {
     backdropPath: item.backdrop_path || null,
     logoPath: null,
     cast: [],
+    originalLanguage: item.original_language || undefined,
+    productionCountries: item.origin_country?.length ? item.origin_country : undefined,
     createdAt: now,
     updatedAt: now,
   };
@@ -281,6 +286,10 @@ function summaryOnly(item: TmdbListItem, forcedType?: MediaType): Title {
       popularity: mapped.popularity || existing.popularity,
       posterPath: existing.posterPath || mapped.posterPath,
       backdropPath: existing.backdropPath || mapped.backdropPath,
+      originalLanguage: mapped.originalLanguage || existing.originalLanguage,
+      productionCountries: existing.productionCountries?.length
+        ? existing.productionCountries
+        : mapped.productionCountries,
     };
   }
   mapped.slug = uniqueSlug(mapped.slug, mapped.tmdbId, mapped.type);
@@ -303,6 +312,10 @@ function persistSummary(item: TmdbListItem, forcedType?: MediaType): Title {
       genres: existing.genres.length ? existing.genres : mapped.genres,
       posterPath: existing.posterPath || mapped.posterPath,
       backdropPath: existing.backdropPath || mapped.backdropPath,
+      originalLanguage: mapped.originalLanguage || existing.originalLanguage,
+      productionCountries: existing.productionCountries?.length
+        ? existing.productionCountries
+        : mapped.productionCountries,
       updatedAt: Date.now(),
     };
     return upsertTitle(merged);
@@ -577,6 +590,150 @@ export async function tmdbPerson(personId: number): Promise<PersonCredits | null
     profilePath: data.profile_path || localCast?.profilePath || null,
     titles,
   };
+}
+
+const BROWSE_SORTS = new Set(["popularity", "rating", "year"]);
+const BROWSE_TTL = 10 * 60 * 1000;
+const MAX_BROWSE_CACHE = 300;
+const browseCache = new Map<string, { at: number; data: { items: TitleSummary[]; totalPages: number } }>();
+const ANIME_MOVIE_GENRE_IDS = new Set(MOVIE_GENRES.map((genre) => genre.id));
+const ANIME_TV_GENRE_IDS = new Set(TV_GENRES.map((genre) => genre.id));
+
+function browseSortParam(sort: string, type: MediaType): string {
+  if (sort === "rating") return "vote_average.desc";
+  if (sort === "year") return type === "movie" ? "primary_release_date.desc" : "first_air_date.desc";
+  return "popularity.desc";
+}
+
+function summaryForBrowse(item: TmdbListItem, type: MediaType): TitleSummary {
+  const year = yearOf(item);
+  const title = titleOf(item);
+  const tmdbId = Number(item.id);
+  const base = slugify(`${title}-${year}`) || `${type}-${tmdbId}`;
+  return {
+    id: type === "movie" ? tmdbId : 1_000_000_000 + tmdbId,
+    tmdbId,
+    slug: resolveSummarySlug(base, tmdbId, type),
+    type,
+    title,
+    year,
+    rating: Number(item.vote_average || 0),
+    overview: item.overview || "Sin sinopsis disponible.",
+    posterPath: item.poster_path || null,
+    backdropPath: item.backdrop_path || null,
+    logoPath: null,
+    genres: fallbackGenres(item.genre_ids),
+  };
+}
+
+function isJapaneseAnimation(item: TmdbListItem): boolean {
+  return (
+    (item.genre_ids || []).includes(16) &&
+    String(item.original_language || "").toLowerCase() === "ja"
+  );
+}
+
+async function fetchBrowseList(
+  type: MediaType,
+  options: { page: number; sort: string; genre?: string; query?: string; anime: boolean },
+): Promise<{ items: TitleSummary[]; totalPages: number } | null> {
+  if (options.query) {
+    const endpoint = type === "movie" ? "/search/movie" : "/search/tv";
+    const data = await tmdbGet<{ results?: TmdbListItem[]; total_pages?: number }>(endpoint, {
+      query: options.query,
+      page: options.page,
+      include_adult: "false",
+    });
+    if (!data) return null;
+    let results = (data.results || []).filter(
+      (item) => item?.id && (item.poster_path || item.backdrop_path),
+    );
+    if (options.anime) results = results.filter(isJapaneseAnimation);
+    const genreId = Number(options.genre || 0);
+    if (genreId) {
+      results = results.filter((item) => (item.genre_ids || []).includes(genreId));
+    }
+    return {
+      items: results.map((item) => summaryForBrowse(item, type)),
+      totalPages: Math.max(1, Number(data.total_pages) || 1),
+    };
+  }
+  const params: Record<string, string | number | undefined> = {
+    page: options.page,
+    sort_by: browseSortParam(options.sort, type),
+    include_adult: "false",
+  };
+  if (options.sort === "rating") params["vote_count.gte"] = 200;
+  const genreIds: number[] = [];
+  if (options.anime) genreIds.push(16);
+  const selectedGenre = Number(options.genre || 0);
+  if (selectedGenre) {
+    const valid =
+      type === "movie"
+        ? ANIME_MOVIE_GENRE_IDS.has(selectedGenre)
+        : ANIME_TV_GENRE_IDS.has(selectedGenre);
+    if (valid && !genreIds.includes(selectedGenre)) genreIds.push(selectedGenre);
+  }
+  if (genreIds.length) params.with_genres = genreIds.join(",");
+  if (options.anime) params.with_original_language = "ja";
+  const endpoint = type === "movie" ? "/discover/movie" : "/discover/tv";
+  const data = await tmdbGet<{ results?: TmdbListItem[]; total_pages?: number }>(endpoint, params);
+  if (!data) return null;
+  const items = (data.results || [])
+    .filter((item) => item?.id && (item.poster_path || item.backdrop_path))
+    .map((item) => summaryForBrowse(item, type));
+  return { items, totalPages: Math.max(1, Number(data.total_pages) || 1) };
+}
+
+export async function tmdbBrowse(options: {
+  kind: "movie" | "tv" | "anime";
+  genre?: string;
+  sort?: string;
+  query?: string;
+  page?: number;
+}): Promise<{ items: TitleSummary[]; page: number; totalPages: number } | null> {
+  if (!tmdbConfigured()) return null;
+  const page = Math.max(1, Math.min(500, Number(options.page) || 1));
+  const sort = BROWSE_SORTS.has(String(options.sort)) ? String(options.sort) : "popularity";
+  const query = String(options.query || "").trim().slice(0, 120);
+  const genre = String(options.genre || "").trim() || undefined;
+  const kind = options.kind;
+  const cacheKey = `${kind}|${genre || ""}|${sort}|${query.toLowerCase()}|${page}`;
+  const cached = browseCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < BROWSE_TTL) {
+    return { ...cached.data, page };
+  }
+
+  let items: TitleSummary[] = [];
+  let totalPages = 1;
+  if (kind === "anime") {
+    const [movies, series] = await Promise.all([
+      fetchBrowseList("movie", { page, sort, genre, query, anime: true }),
+      fetchBrowseList("tv", { page, sort, genre, query, anime: true }),
+    ]);
+    if (!movies && !series) return null;
+    const movieItems = movies?.items || [];
+    const tvItems = series?.items || [];
+    const max = Math.max(movieItems.length, tvItems.length);
+    for (let index = 0; index < max; index += 1) {
+      if (movieItems[index]) items.push(movieItems[index]);
+      if (tvItems[index]) items.push(tvItems[index]);
+    }
+    totalPages = Math.max(movies?.totalPages || 1, series?.totalPages || 1);
+  } else {
+    const result = await fetchBrowseList(kind, { page, sort, genre, query, anime: false });
+    if (!result) return null;
+    items = result.items;
+    totalPages = result.totalPages;
+  }
+
+  const data = { items, totalPages };
+  if (browseCache.size >= MAX_BROWSE_CACHE) {
+    const oldest = browseCache.keys().next().value;
+    if (oldest !== undefined) browseCache.delete(oldest);
+  }
+  browseCache.set(cacheKey, { at: Date.now(), data });
+  return { ...data, page };
 }
 
 export function tmdbMissing(): boolean {
