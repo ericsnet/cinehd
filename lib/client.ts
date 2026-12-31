@@ -96,7 +96,14 @@ function readWatchlist(): string[] {
   return cleanStringArray(readJSON<unknown>("watchlist", []));
 }
 
-const SYNC_KEYS = new Set(["watchlist", "progress", "source", "history"]);
+const SYNC_KEYS = new Set([
+  "watchlist",
+  "progress",
+  "source",
+  "history",
+  "liveFavorites",
+  "liveLast",
+]);
 let applyingRemote = false;
 let hydrationPromise: Promise<void> | null = null;
 let stateReady = false;
@@ -185,6 +192,8 @@ async function performServerHydration(): Promise<void> {
       progress?: Record<string, ProgressEntry>;
       source?: Record<string, string>;
       history?: string[];
+      liveFavorites?: string[];
+      liveLast?: string;
       updatedAt?: number;
     };
     applyingRemote = true;
@@ -203,6 +212,15 @@ async function performServerHydration(): Promise<void> {
       localStorage.setItem(`${PREFIX}progress`, JSON.stringify(mergedProgress));
       localStorage.setItem(`${PREFIX}source`, JSON.stringify(cleanSourcePref(remote.source)));
       localStorage.setItem(`${PREFIX}history`, JSON.stringify(cleanStringArray(remote.history)));
+      if (Array.isArray(remote.liveFavorites)) {
+        localStorage.setItem(
+          `${PREFIX}liveFavorites`,
+          JSON.stringify(cleanStringArray(remote.liveFavorites).slice(0, 300)),
+        );
+      }
+      if (typeof remote.liveLast === "string") {
+        localStorage.setItem(`${PREFIX}liveLast`, JSON.stringify(remote.liveLast.slice(0, 64)));
+      }
       window.dispatchEvent(new CustomEvent(EVENT));
       applyingRemote = false;
       const remoteProgressStamp = JSON.stringify(remoteProgress);
@@ -216,12 +234,16 @@ async function performServerHydration(): Promise<void> {
         progress: readProgress(),
         source: readSourcePref(),
         history: readSearchHistory(),
+        liveFavorites: readLiveFavorites(),
+        liveLast: readLiveLastChannel(),
       };
       if (
         localState.watchlist.length ||
         Object.keys(localState.progress).length ||
         Object.keys(localState.source).length ||
-        localState.history.length
+        localState.history.length ||
+        localState.liveFavorites.length ||
+        localState.liveLast
       ) {
         pendingPatch = { ...localState };
         flushServerSync();
@@ -294,6 +316,42 @@ export function useWatchlist(): {
     writeJSON("watchlist", next);
   }, []);
   return { ids, has, toggle };
+}
+
+export function readLiveFavorites(): string[] {
+  return cleanStringArray(readJSON<unknown>("liveFavorites", [])).slice(0, 300);
+}
+
+export function useLiveFavorites(): {
+  ids: string[];
+  has: (id: string) => boolean;
+  toggle: (id: string) => void;
+} {
+  const [ids, setIds] = useState<string[]>([]);
+  useEffect(() => {
+    const load = () => setIds(readLiveFavorites());
+    load();
+    return subscribe(load);
+  }, []);
+  const has = useCallback((id: string) => ids.includes(id), [ids]);
+  const toggle = useCallback((id: string) => {
+    const current = readLiveFavorites();
+    const next = current.includes(id)
+      ? current.filter((item) => item !== id)
+      : [id, ...current];
+    writeJSON("liveFavorites", next.slice(0, 300));
+  }, []);
+  return { ids, has, toggle };
+}
+
+export function readLiveLastChannel(): string {
+  const value = readJSON<unknown>("liveLast", "");
+  return typeof value === "string" ? value.slice(0, 64) : "";
+}
+
+export function saveLiveLastChannel(id: string): void {
+  const clean = String(id || "").slice(0, 64);
+  if (clean && readLiveLastChannel() !== clean) writeJSON("liveLast", clean);
 }
 
 export function readProgress(): Record<string, ProgressEntry> {

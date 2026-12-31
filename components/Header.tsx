@@ -25,6 +25,7 @@ const NAV: NavItem[] = [
   { href: "/peliculas", key: "movies", icon: "film", genres: MOVIE_GENRES },
   { href: "/series", key: "series", icon: "tv", genres: TV_GENRES },
   { href: "/anime", key: "anime", icon: "sparkles", genres: ANIME_GENRES },
+  { href: "/directo", key: "liveTv", icon: "live" },
   { href: "/mi-lista", key: "myList", icon: "list" },
 ];
 

@@ -8,6 +8,8 @@ export interface UserState {
   progress: Record<string, unknown>;
   source: Record<string, string>;
   history: string[];
+  liveFavorites: string[];
+  liveLast: string;
   updatedAt: number;
 }
 
@@ -40,7 +42,15 @@ export function readUserState(username: string): UserState {
   try {
     const file = userStateFile(username);
     if (!fs.existsSync(file)) {
-      return { watchlist: [], progress: {}, source: {}, history: [], updatedAt: 0 };
+      return {
+        watchlist: [],
+        progress: {},
+        source: {},
+        history: [],
+        liveFavorites: [],
+        liveLast: "",
+        updatedAt: 0,
+      };
     }
     const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as Partial<UserState>;
     return {
@@ -58,10 +68,24 @@ export function readUserState(username: string): UserState {
       history: Array.isArray(parsed.history)
         ? parsed.history.filter((item): item is string => typeof item === "string").slice(0, 50)
         : [],
+      liveFavorites: Array.isArray(parsed.liveFavorites)
+        ? parsed.liveFavorites
+            .filter((item): item is string => typeof item === "string")
+            .slice(0, 300)
+        : [],
+      liveLast: typeof parsed.liveLast === "string" ? parsed.liveLast.slice(0, 64) : "",
       updatedAt: Number(parsed.updatedAt) || 0,
     };
   } catch {
-    return { watchlist: [], progress: {}, source: {}, history: [], updatedAt: 0 };
+    return {
+      watchlist: [],
+      progress: {},
+      source: {},
+      history: [],
+      liveFavorites: [],
+      liveLast: "",
+      updatedAt: 0,
+    };
   }
 }
 
@@ -102,8 +126,19 @@ export function mergeUserState(username: string, patch: Record<string, unknown>)
     progress: current.progress,
     source: current.source,
     history: current.history,
+    liveFavorites: current.liveFavorites,
+    liveLast: current.liveLast,
     updatedAt: Date.now(),
   };
+  if (Array.isArray(patch.liveFavorites)) {
+    next.liveFavorites = patch.liveFavorites
+      .map(cleanString)
+      .filter((item): item is string => Boolean(item))
+      .slice(0, 300);
+  }
+  if (typeof patch.liveLast === "string") {
+    next.liveLast = cleanString(patch.liveLast) || "";
+  }
   if (patch.progress !== undefined) {
     // El cliente envía el mapa completo; así una película terminada desaparece
     // también de «Continuar» en el resto de dispositivos.

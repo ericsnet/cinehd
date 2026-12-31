@@ -82,6 +82,11 @@ export function canUseBeamcube(user: ProxyHdUser): boolean {
   return hasNoAds(user);
 }
 
+// TV en directo: de momento solo puede verlo el creador.
+export function canWatchLiveTv(user: ProxyHdUser): boolean {
+  return isCreator(user);
+}
+
 // Los usuarios de pago y el creador no ven anuncios (sin popups). Admin y
 // moderador tienen bloqueo parcial: 1 de cada 3 películas sin popups.
 export function allowProviderPopups(user: ProxyHdUser, slug: string): boolean {

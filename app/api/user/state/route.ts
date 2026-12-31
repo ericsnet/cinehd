@@ -50,6 +50,8 @@ const EMPTY_STATE = {
   progress: {},
   source: {},
   history: [],
+  liveFavorites: [],
+  liveLast: "",
   updatedAt: 0,
 };
 
