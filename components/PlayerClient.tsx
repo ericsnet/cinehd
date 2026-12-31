@@ -98,6 +98,8 @@ export function PlayerClient({
 
   const season = Number(searchParams.get("s") || 1) || 1;
   const episode = Number(searchParams.get("e") || 1) || 1;
+  const embedSeasonRef = useRef(season);
+  const embedEpisodeRef = useRef(episode);
 
   const [stateReady, setStateReady] = useState(false);
   const [failedTick, setFailedTick] = useState(0);
@@ -264,6 +266,16 @@ export function PlayerClient({
     (item) => item.episodeNumber === episode + 1,
   );
 
+  const playerUrl = useCallback(
+    (nextSeason: number, nextEpisodeNumber: number) => {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("s", String(nextSeason));
+      params.set("e", String(nextEpisodeNumber));
+      return `/ver/${type}/${slug}?${params.toString()}`;
+    },
+    [searchParams, type, slug],
+  );
+
   const flashHint = useCallback((text: string) => {
     setHint(text);
     window.clearTimeout(hintTimerRef.current);
@@ -315,13 +327,19 @@ export function PlayerClient({
         return;
       }
       lastSavedRef.current = now;
+      const saveSeason = title.type === "tv" ? embedSeasonRef.current || season : undefined;
+      const saveEpisode = title.type === "tv" ? embedEpisodeRef.current || episode : undefined;
+      const episodeName =
+        title.type === "tv" && saveSeason === season && saveEpisode === episode
+          ? currentEpisode?.name
+          : undefined;
       saveProgress({
         titleSlug: title.slug,
         type: title.type,
         titleName: title.title,
-        season: title.type === "tv" ? season : undefined,
-        episode: title.type === "tv" ? episode : undefined,
-        episodeName: currentEpisode?.name,
+        season: saveSeason,
+        episode: saveEpisode,
+        episodeName,
         time,
         duration: totalDuration,
         updatedAt: now,
@@ -354,6 +372,8 @@ export function PlayerClient({
 
   useEffect(() => {
     if (!isEmbed || !stateReady) return;
+    embedSeasonRef.current = season;
+    embedEpisodeRef.current = episode;
     embedTimeRef.current = 0;
     embedDurationRef.current = 0;
     lastSavedRef.current = 0;
@@ -497,6 +517,8 @@ export function PlayerClient({
   useEffect(() => {
     if (!isEmbed) return;
     const onMessage = (event: MessageEvent) => {
+      const frame = iframeRef.current;
+      if (!frame || event.source !== frame.contentWindow) return;
       const fromVidarium = event.origin === "https://vidarium.st";
       const fromBeamcube = event.origin === "https://embed.beamcube.top";
       if (!fromVidarium && !fromBeamcube) return;
@@ -506,12 +528,44 @@ export function PlayerClient({
         event?: string;
         time?: number;
         duration?: number;
+        season?: number;
+        episode?: number;
       } | null;
       if (!data) return;
       if (fromVidarium && data.type !== "vidarium") return;
       if (fromBeamcube && data.player !== "beamcube") return;
 
       const eventName = String(data.event || "");
+      const nextSeason = Number(data.season);
+      const nextEpisodeNumber = Number(data.episode);
+      if (
+        type === "tv" &&
+        Number.isFinite(nextSeason) &&
+        nextSeason > 0 &&
+        Number.isFinite(nextEpisodeNumber) &&
+        nextEpisodeNumber > 0 &&
+        (nextSeason !== embedSeasonRef.current || nextEpisodeNumber !== embedEpisodeRef.current)
+      ) {
+        saveEmbedProgress(true);
+        embedSeasonRef.current = nextSeason;
+        embedEpisodeRef.current = nextEpisodeNumber;
+        embedTimeRef.current = 0;
+        embedDurationRef.current = 0;
+        pendingSeekRef.current = null;
+        setCurrentTime(0);
+        setDuration(0);
+        const currentParams = new URLSearchParams(window.location.search);
+        if (
+          Number(currentParams.get("s") || 1) !== nextSeason ||
+          Number(currentParams.get("e") || 1) !== nextEpisodeNumber
+        ) {
+          const params = new URLSearchParams(window.location.search);
+          params.set("s", String(nextSeason));
+          params.set("e", String(nextEpisodeNumber));
+          router.replace(`/ver/${type}/${slug}?${params.toString()}`);
+        }
+      }
+
       const time = Number(data.time);
       const duration = Number(data.duration);
       if (Number.isFinite(duration) && duration > 0) {
@@ -566,6 +620,8 @@ export function PlayerClient({
     showControls,
     maybeSeekEmbed,
     saveEmbedProgress,
+    router,
+    slug,
   ]);
 
   useEffect(() => {
@@ -624,13 +680,13 @@ export function PlayerClient({
     if (nextCountdown <= 0) {
       setNextCountdown(null);
       if (nextEpisode) {
-        router.push(`/ver/tv/${slug}?s=${season}&e=${nextEpisode.episodeNumber}`);
+        router.push(playerUrl(season, nextEpisode.episodeNumber));
       }
       return;
     }
     const timer = window.setTimeout(() => setNextCountdown((value) => (value === null ? null : value - 1)), 1000);
     return () => window.clearTimeout(timer);
-  }, [nextCountdown, nextEpisode, router, season, slug]);
+  }, [nextCountdown, nextEpisode, playerUrl, router, season]);
 
   const togglePlay = useCallback(() => {
     const video = videoRef.current;
@@ -893,7 +949,7 @@ export function PlayerClient({
                 type="button"
                 className="btn btn-small btn-primary"
                 onClick={() =>
-                  router.push(`/ver/tv/${slug}?s=${season}&e=${nextEpisode.episodeNumber}`)
+                  router.push(playerUrl(season, nextEpisode.episodeNumber))
                 }
               >
                 {t("play")}
