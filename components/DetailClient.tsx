@@ -113,16 +113,25 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
     if (!title) return;
     if (title.type !== "tv") return;
     const wanted = Number(searchParams.get("s") || 0);
-    if (wanted > 0) setSeason(wanted);
-  }, [title, searchParams]);
+    if (wanted > 0) {
+      setSeason(wanted);
+      return;
+    }
+    const saved = progressMap[title.slug];
+    const savedSeason = Number(saved?.season || 0);
+    if (saved?.type === "tv" && savedSeason > 0) setSeason(savedSeason);
+  }, [title, searchParams, progressMap]);
 
   useEffect(() => {
     if (!title) return;
     if (searchParams.get("play") === "1") {
       const params = new URLSearchParams();
       if (title.type === "tv") {
-        params.set("s", String(Number(searchParams.get("s") || 1) || 1));
-        params.set("e", String(Number(searchParams.get("e") || 1) || 1));
+        const saved = progressMap[title.slug];
+        const savedSeason = saved?.type === "tv" ? Number(saved.season || 0) : 0;
+        const savedEpisode = saved?.type === "tv" ? Number(saved.episode || 0) : 0;
+        params.set("s", String(Number(searchParams.get("s") || 0) || savedSeason || 1));
+        params.set("e", String(Number(searchParams.get("e") || 0) || savedEpisode || 1));
       }
       params.set("source", "Online");
       router.replace(`/ver/${title.type}/${title.slug}?${params.toString()}`);
@@ -135,7 +144,7 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
     const query = params.toString();
     const base = title.type === "movie" ? `/pelicula/${title.slug}` : `/serie/${title.slug}`;
     router.replace(`${base}${query ? `?${query}` : ""}`);
-  }, [title, searchParams, router]);
+  }, [title, searchParams, router, progressMap]);
 
   useEffect(() => {
     if (!toast) return;
@@ -197,19 +206,40 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
 
   const seed = `${title.type}-${title.id}`;
   const episodes = episodesQuery.data?.episodes || currentSeason?.episodes || [];
-  const selectedEpisode = title.type === "tv" ? Number(searchParams.get("e") || 0) : 0;
+  const selectedEpisode = title.type === "tv" ? Number(searchParams.get("e") || 0) || 0 : 0;
   const currentEpisode =
     selectedEpisode > 0
       ? episodes.find((item) => item.episodeNumber === selectedEpisode)
       : undefined;
+  const progress = progressMap[title.slug];
+  const resumeEntry =
+    title.type === "tv" &&
+    progress?.type === "tv" &&
+    Number(progress.season) > 0 &&
+    Number(progress.episode) > 0
+      ? progress
+      : null;
+  const savedSeason = Number(resumeEntry?.season || 0);
+  const savedEpisode = Number(resumeEntry?.episode || 0);
   const playSeason = title.type === "tv" ? season : undefined;
   const playEpisode =
     title.type === "tv"
       ? selectedEpisode > 0
         ? selectedEpisode
-        : currentEpisode?.episodeNumber || episodes[0]?.episodeNumber || 1
+        : currentEpisode?.episodeNumber || savedEpisode || episodes[0]?.episodeNumber || 1
       : undefined;
-  const progress = progressMap[title.slug];
+  const isResuming =
+    Boolean(progress) &&
+    (title.type !== "tv" ||
+      (Boolean(resumeEntry) && (selectedEpisode === 0 || selectedEpisode === savedEpisode)));
+  const playButtonLabel =
+    title.type === "tv"
+      ? isResuming
+        ? `${t("resume")} T${playSeason || savedSeason || 1} E${playEpisode || 1}`
+        : `Watch S${playSeason || 1} E${playEpisode || 1}`
+      : isResuming
+        ? t("resume")
+        : "Watch";
   const movieAccess = accessQuery.data;
   const showDownloadButton =
     !movieAccess ||
@@ -481,7 +511,7 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
                 <span className="pd-watch-disc" aria-hidden="true">
                   <Icon name="play" size={16} />
                 </span>
-                <span>{title.type === "tv" ? `Watch S${season} E${playEpisode || 1}` : "Watch"}</span>
+                <span>{playButtonLabel}</span>
               </button>
               <button type="button" className="pd-ghost-btn" onClick={() => watchlist.toggle(title.slug)} aria-label="My list" title="My list">
                 <Icon key={watchlist.has(title.slug) ? "check" : "plus"} name={watchlist.has(title.slug) ? "check" : "plus"} size={22} className="pd-icon-swap" />
