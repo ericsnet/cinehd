@@ -384,7 +384,26 @@ export function PlayerClient({
     setPlaying(false);
     const saved = getSavedEmbedProgress();
     pendingSeekRef.current = saved?.time ?? null;
-  }, [isEmbed, selectedSource, slug, season, episode, getSavedEmbedProgress, stateReady]);
+    if (title && type === "tv") {
+      const stored = readProgress()[title.slug];
+      const sameEpisode = stored && stored.season === season && stored.episode === episode;
+      if (!sameEpisode) {
+        // El episodio nuevo pasa a ser el actual desde el primer momento, con
+        // tiempo 0, para que «Continuar» no siga apuntando al episodio viejo.
+        saveProgress({
+          titleSlug: title.slug,
+          type: "tv",
+          titleName: title.title,
+          season,
+          episode,
+          episodeName: currentEpisode?.name,
+          time: 0,
+          duration: 0,
+          updatedAt: Date.now(),
+        });
+      }
+    }
+  }, [isEmbed, selectedSource, slug, season, episode, getSavedEmbedProgress, stateReady, title, type]);
 
   const markFailed = useCallback(
     (sourceName: string) => {
