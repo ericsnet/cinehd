@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { findTitleByTmdbId } from "@/lib/store";
 import type { SourceItem } from "@/lib/types";
 import { canUseBeamcube, userFromRequest } from "@/lib/rights";
-import { beamcubeEmbedUrl } from "@/lib/beamcube";
+import { beamcubeEmbedUrl, beamcubeHasDirectSource } from "@/lib/beamcube";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -53,7 +53,14 @@ export async function GET(request: Request) {
   const vidarium = vidariumSource(tmdb, type, season, episode);
   if (vidarium) sources.push(vidarium);
 
-  if (canUseBeamcube(user)) {
+  if (
+    canUseBeamcube(user) &&
+    (await beamcubeHasDirectSource(
+      title || { type: type === "movie" ? "movie" : "tv", imdbId: undefined, tmdbId: numeric },
+      season,
+      episode,
+    ))
+  ) {
     sources.push({
       source: "Online 2",
       kind: "Embed",

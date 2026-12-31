@@ -9,7 +9,7 @@ export interface BeamcubeStream {
   type: string;
 }
 
-function beamcubeId(title: Title): string {
+function beamcubeId(title: Pick<Title, "imdbId" | "tmdbId">): string {
   return title.imdbId || String(title.tmdbId);
 }
 
@@ -24,6 +24,53 @@ export function beamcubeEmbedUrl(
     return `${base}/tv/${id}/${season}/${episode}`;
   }
   return `${base}/movie/${id}`;
+}
+
+const directSourceCache = new Map<string, { at: number; ok: boolean }>();
+const DIRECT_SOURCE_TTL_OK = 10 * 60 * 1000;
+const DIRECT_SOURCE_TTL_MISS = 60 * 1000;
+
+export async function beamcubeHasDirectSource(
+  title: Pick<Title, "type" | "imdbId" | "tmdbId">,
+  season?: number,
+  episode?: number,
+): Promise<boolean> {
+  const id = beamcubeId(title);
+  const cacheKey = `${id}|${title.type}|${season || 0}|${episode || 0}`;
+  const cached = directSourceCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < (cached.ok ? DIRECT_SOURCE_TTL_OK : DIRECT_SOURCE_TTL_MISS)) {
+    return cached.ok;
+  }
+  const params = new URLSearchParams({ id });
+  if (title.type === "tv" && season && episode) {
+    params.set("s", String(season));
+    params.set("e", String(episode));
+  }
+  let ok = false;
+  try {
+    const response = await fetch(`https://embed.beamcube.top/api/play?${params.toString()}`, {
+      headers: {
+        "User-Agent": UA,
+        Accept: "application/json",
+        Referer: "https://embed.beamcube.top/",
+        Origin: "https://embed.beamcube.top",
+      },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (response.ok) {
+      const data = (await response.json()) as { sources?: Array<{ file?: string }> };
+      ok = (data.sources || []).some(
+        (source) => Boolean(source.file) && /^https?:\/\//i.test(String(source.file)),
+      );
+    }
+  } catch {
+    ok = false;
+  }
+  directSourceCache.set(cacheKey, { at: Date.now(), ok });
+  if (directSourceCache.size > 500) {
+    directSourceCache.delete(directSourceCache.keys().next().value as string);
+  }
+  return ok;
 }
 
 export async function beamcubeSources(title: Title): Promise<BeamcubeStream[]> {
