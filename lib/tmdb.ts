@@ -655,7 +655,7 @@ async function fetchBrowseList(
     }
     return {
       items: results.map((item) => summaryForBrowse(item, type)),
-      totalPages: Math.max(1, Number(data.total_pages) || 1),
+      totalPages: Math.min(500, Math.max(1, Number(data.total_pages) || 1)),
     };
   }
   const params: Record<string, string | number | undefined> = {
@@ -682,7 +682,7 @@ async function fetchBrowseList(
   const items = (data.results || [])
     .filter((item) => item?.id && (item.poster_path || item.backdrop_path))
     .map((item) => summaryForBrowse(item, type));
-  return { items, totalPages: Math.max(1, Number(data.total_pages) || 1) };
+  return { items, totalPages: Math.min(500, Math.max(1, Number(data.total_pages) || 1)) };
 }
 
 export async function tmdbBrowse(options: {
