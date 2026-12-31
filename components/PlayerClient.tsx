@@ -92,6 +92,7 @@ export function PlayerClient({
   const lastSavedRef = useRef(0);
   const embedTimeRef = useRef(0);
   const embedDurationRef = useRef(0);
+  const embedReadyRef = useRef(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const pendingSeekRef = useRef<number | null>(null);
   const failedSourcesRef = useRef<Set<string>>(new Set());
@@ -313,7 +314,7 @@ export function PlayerClient({
 
   const saveEmbedProgress = useCallback(
     (force = false) => {
-      if (!title) return;
+      if (!title || !embedReadyRef.current) return;
       const time = embedTimeRef.current;
       if (!Number.isFinite(time) || time <= 0) return;
       const now = Date.now();
@@ -376,6 +377,7 @@ export function PlayerClient({
     embedEpisodeRef.current = episode;
     embedTimeRef.current = 0;
     embedDurationRef.current = 0;
+    embedReadyRef.current = false;
     lastSavedRef.current = 0;
     setCurrentTime(0);
     setDuration(0);
@@ -546,14 +548,20 @@ export function PlayerClient({
         nextEpisodeNumber > 0 &&
         (nextSeason !== embedSeasonRef.current || nextEpisodeNumber !== embedEpisodeRef.current)
       ) {
+        if (!embedReadyRef.current) {
+          // Mensaje tardío del episodio anterior mientras carga el nuevo.
+          if (nextSeason !== season || nextEpisodeNumber !== episode) return;
+        }
         saveEmbedProgress(true);
         embedSeasonRef.current = nextSeason;
         embedEpisodeRef.current = nextEpisodeNumber;
         embedTimeRef.current = 0;
         embedDurationRef.current = 0;
+        embedReadyRef.current = false;
         pendingSeekRef.current = null;
         setCurrentTime(0);
         setDuration(0);
+        setNextCountdown(null);
         const currentParams = new URLSearchParams(window.location.search);
         if (
           Number(currentParams.get("s") || 1) !== nextSeason ||
@@ -564,7 +572,12 @@ export function PlayerClient({
           params.set("e", String(nextEpisodeNumber));
           router.replace(`/ver/${type}/${slug}?${params.toString()}`);
         }
+        // No usar el tiempo/duración de este mensaje: puede ser del episodio anterior.
+        return;
       }
+
+      const readyEvent = eventName === "ready" || eventName === "loadedmetadata";
+      if (!embedReadyRef.current && !readyEvent) return;
 
       const time = Number(data.time);
       const duration = Number(data.duration);
@@ -581,7 +594,8 @@ export function PlayerClient({
         }
       }
 
-      if (eventName === "ready" || eventName === "loadedmetadata") {
+      if (readyEvent) {
+        embedReadyRef.current = true;
         maybeSeekEmbed();
         return;
       }
