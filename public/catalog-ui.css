@@ -18,16 +18,14 @@ html.beta .b-nav-item {
 }
 
 .b-submenu {
-  width: min(420px, 78vw);
-  max-height: min(64vh, 430px);
-  padding: 12px;
+  width: min(680px, calc(100vw - 24px));
+  max-height: min(60vh, 360px);
+  padding: 14px;
   overflow: auto;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 18px;
-  background: rgba(14, 14, 17, 0.9);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px rgba(255, 255, 255, 0.1);
-  -webkit-backdrop-filter: blur(24px) saturate(1.7);
-  backdrop-filter: blur(24px) saturate(1.7);
+  border-radius: 24px;
+  background: #0f0f12;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px rgba(255, 255, 255, 0.08);
 }
 
 .b-submenu-all {
@@ -47,9 +45,15 @@ html.beta .b-nav-item {
 
 .b-submenu-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
   margin-top: 6px;
+}
+
+@media (max-width: 640px) {
+  .b-submenu-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .b-submenu-grid a {
@@ -73,15 +77,13 @@ html.beta .b-nav-item {
   bottom: calc(62px + env(safe-area-inset-bottom));
   left: 10px;
   z-index: 50;
-  max-height: 66vh;
+  max-height: 60vh;
   padding: 12px;
   overflow: auto;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 20px;
-  background: rgba(14, 14, 17, 0.9);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px rgba(255, 255, 255, 0.1);
-  -webkit-backdrop-filter: blur(24px) saturate(1.7);
-  backdrop-filter: blur(24px) saturate(1.7);
+  background: #0f0f12;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px rgba(255, 255, 255, 0.08);
 }
 
 .pd-mobile-submenu-head {
