@@ -194,31 +194,8 @@ html.beta .pd-card-preview.is-exiting {
   to { opacity: 0; transform: translateY(6px) scale(0.97); }
 }
 
-/* Compact/mobile top header gets a glassmorphism surface. */
-@media (max-width: 767px) {
-  html.beta .stage {
-    margin-top: 68px;
-  }
-}
-
-@media (max-width: 1023px) {
-  html.beta .b-nav .b-nav-in {
-    width: calc(100% - 20px);
-    height: 58px;
-    margin: 10px 10px 0;
-    padding-inline: 16px;
-    border-radius: 999px;
-  }
-
-  html.beta .b-nav .b-nav-in:before {
-    opacity: 1;
-    border-radius: 999px;
-    background: rgba(14, 14, 17, 0.58);
-    -webkit-backdrop-filter: blur(24px) saturate(1.8);
-    backdrop-filter: blur(24px) saturate(1.8);
-    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35), inset 0 1px rgba(255, 255, 255, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-  }
-
+/* Tablet widths keep the mobile tab bar because the desktop links start at lg. */
+@media (min-width: 768px) and (max-width: 1023px) {
   html.beta nav[aria-label="Navegación móvil"] {
     display: flex !important;
   }

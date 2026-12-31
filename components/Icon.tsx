@@ -25,6 +25,7 @@ type IconName =
   | "close"
   | "chevronLeft"
   | "chevronRight"
+  | "chevronDown"
   | "film"
   | "tv"
   | "sparkles"
@@ -58,6 +59,7 @@ const PATHS: Record<IconName, string> = {
   close: "M6 6l12 12M18 6 6 18",
   chevronLeft: "m14 6-6 6 6 6",
   chevronRight: "m10 6 6 6-6 6",
+  chevronDown: "m6 9 6 6 6-6",
   film: "M4 4h16v16H4ZM8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4",
   tv: "M3 6h18v12H3ZM8 21h8M12 18v3",
   sparkles: "m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8ZM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8ZM5 15l.6 1.4L7 17l-1.4.6L5 19l-.6-1.4L3 17l1.4-.6Z",

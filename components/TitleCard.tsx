@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import type { TitleSummary } from "@/lib/types";
 import { formatRating, imgSrcSet, mediaUrl } from "@/lib/utils";
 import { Icon } from "./Icon";
+import { RatingStar } from "./RatingStar";
 
 const POSTER_WIDTHS = [240, 400, 600, 800];
 
@@ -51,14 +52,14 @@ export function TitleCard({ item, priority = false }: { item: TitleSummary; prio
   return (
     <>
       <article className="group" onMouseEnter={(event) => openPreview(event.currentTarget)} onMouseLeave={scheduleClose}>
-        <TransitionLink href={href} posterSlug={item.slug} aria-label={`${item.title} (${item.year})`} className="relative block aspect-[2/3] w-full overflow-hidden rounded-lg bg-white/[0.04]">
+        <TransitionLink href={href} posterSlug={item.slug} aria-label={`${item.title} (${item.year})`} className="pd-titlecard-poster relative block aspect-[2/3] w-full overflow-hidden rounded-lg bg-white/[0.04]">
           <img src={src} srcSet={srcSet} sizes="(max-width: 640px) 48vw, (max-width: 1024px) 30vw, 15vw" alt={`Póster de ${item.title}`} width={400} height={600} loading={priority ? "eager" : "lazy"} decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
           <span className="absolute left-1.5 top-1.5 z-20 rounded bg-black/50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-white/70 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-0">{item.type === "movie" ? "Película" : "Serie"}</span>
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-100 transition-opacity duration-200 md:opacity-0 md:group-hover:opacity-100" />
         </TransitionLink>
         <div className="mt-2 min-w-0">
           <h3 className="truncate text-[18px] font-semibold leading-snug text-white">{item.title}</h3>
-          <p className="mt-1.5 truncate text-[15px] text-white/55">{item.type === "movie" ? "Movie" : "TV show"} · {item.year} · <span className="text-amber-400/80">★ {formatRating(item.rating)}</span></p>
+          <p className="mt-1.5 truncate text-[15px] text-white/55">{item.type === "movie" ? "Movie" : "TV show"} · {item.year} · <span className="rating"><RatingStar size={13} /> {formatRating(item.rating)}</span></p>
         </div>
       </article>
       {preview && typeof document !== "undefined" ? createPortal(
@@ -84,7 +85,7 @@ export function TitleCard({ item, priority = false }: { item: TitleSummary; prio
           </div>
           <div className="p-3">
             <div className="flex flex-wrap items-center gap-2 text-[14px] text-white/60">
-              <span className="text-amber-400">★ {formatRating(item.rating)}</span>
+              <span className="rating"><RatingStar size={14} /> {formatRating(item.rating)}</span>
               <span>{item.year}</span>
               <span>{item.type === "movie" ? "Movie" : "TV show"}</span>
             </div>

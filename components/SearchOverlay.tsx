@@ -8,6 +8,7 @@ import { apiUrl, formatRating, mediaUrl } from "@/lib/utils";
 import { pushSearchHistory, readSearchHistory, useLang } from "@/lib/client";
 import { translate } from "@/lib/i18n";
 import { Icon } from "./Icon";
+import { RatingStar } from "./RatingStar";
 import { useUiStore } from "@/lib/ui";
 import type { TitleSummary } from "@/lib/types";
 import { usePresence } from "./usePresence";
@@ -158,7 +159,7 @@ export function SearchOverlay() {
           {item.title}
         </span>
         <span className="search-result-meta">
-          {item.type === "movie" ? t("movies") : t("series")} · {item.year} · ★ {formatRating(item.rating)}
+          {item.type === "movie" ? t("movies") : t("series")} · {item.year} · <span className="rating"><RatingStar size={11} /> {formatRating(item.rating)}</span>
         </span>
       </span>
       <Icon name="chevronRight" size={15} />
@@ -215,7 +216,7 @@ export function SearchOverlay() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[14px] font-medium text-white/90">{item.title}</span>
                       <span className="mt-0.5 block truncate text-[11px] text-white/40">
-                        {item.type === "movie" ? "Movie" : "TV show"} · {item.year} · ★ {formatRating(item.rating)}
+                        {item.type === "movie" ? "Movie" : "TV show"} · {item.year} · <span className="rating"><RatingStar size={11} /> {formatRating(item.rating)}</span>
                       </span>
                     </span>
                   </button>
@@ -244,7 +245,7 @@ export function SearchOverlay() {
                   ) : (
                     <h3 className="text-[clamp(24px,4vw,52px)] font-bold leading-none tracking-[-0.04em] text-white drop-shadow-lg">{selected.title}</h3>
                   )}
-                  <p className="mt-2 text-[13px] text-white/60">{selected.type === "movie" ? "Movie" : "TV show"} · {selected.year} · ★ {formatRating(selected.rating)}</p>
+                  <p className="mt-2 text-[13px] text-white/60">{selected.type === "movie" ? "Movie" : "TV show"} · {selected.year} · <span className="rating"><RatingStar size={13} /> {formatRating(selected.rating)}</span></p>
                 </div>
               </>
             ) : (

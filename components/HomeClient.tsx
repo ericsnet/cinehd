@@ -11,6 +11,7 @@ import { Row } from "./Row";
 import { TopTen } from "./TopTen";
 import { ContinueRow } from "./ContinueRow";
 import { Icon } from "./Icon";
+import { RatingStar } from "./RatingStar";
 import { AsciiDust } from "./AsciiDust";
 import { TransitionLink } from "./TransitionLink";
 import { preloadImage } from "@/lib/motion";
@@ -190,6 +191,9 @@ export function HomeClient() {
   const heroHref = hero
     ? `/${hero.type === "movie" ? "pelicula" : "serie"}/${hero.slug}?select=1`
     : "/buscar";
+  const heroDetailHref = hero
+    ? `/${hero.type === "movie" ? "pelicula" : "serie"}/${hero.slug}`
+    : "/buscar";
   const reel = heroes.length ? heroes : (data?.rows || []).flatMap((row) => row.items as TitleSummary[]).slice(0, 8);
   const seed = hero ? `${hero.type}-${hero.id}` : "featured";
   const categories = useMemo(() => {
@@ -324,7 +328,7 @@ export function HomeClient() {
                   {hero ? (
                     <>
                       <div className="facts">
-                        <span className="facts-score">★ {formatRating(hero.rating)}</span>
+                        <span className="facts-score"><RatingStar size={14} /> {formatRating(hero.rating)}</span>
                         <span>{hero.year}</span>
                         <span>{hero.type === "movie" ? "Movie" : "TV show"}</span>
                         {(hero.genres || []).slice(0, 3).map((genre) => (
@@ -364,7 +368,7 @@ export function HomeClient() {
                   <Icon name={hero && watchlist.has(hero.slug) ? "check" : "plus"} size={16} className="mark" />
                   <span className="tip" aria-hidden="true">My list</span>
                 </button>
-                <Link href={heroHref} className="cap" aria-label="Details">
+                <Link href={heroDetailHref} className="cap" aria-label="Details">
                   <Icon name="info" size={16} />
                   <span className="tip" aria-hidden="true">Details</span>
                 </Link>

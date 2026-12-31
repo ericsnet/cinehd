@@ -1,0 +1,310 @@
+/* Rounded UI, rating SVG, desktop nav glass, custom selects and Top 10 typography. */
+
+/* ------------------------------ rating star ------------------------------- */
+html.beta .rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  white-space: nowrap;
+}
+
+html.beta .rating-star {
+  flex: none;
+  color: #fff;
+  vertical-align: -0.12em;
+}
+
+html.beta[data-ui-mode="light"] .rating-star {
+  color: #000;
+}
+
+/* ------------------------------ rounder UI -------------------------------- */
+html.beta .rounded-2xl {
+  border-radius: 28px !important;
+}
+
+html.beta .rounded-xl {
+  border-radius: 22px !important;
+}
+
+html.beta .rounded-lg {
+  border-radius: 16px !important;
+}
+
+html.beta .rounded-md {
+  border-radius: 12px !important;
+}
+
+html.beta .poster,
+html.beta .skeleton-poster,
+html.beta .pd-titlecard-poster {
+  border-radius: 24px !important;
+}
+
+html.beta .pd-detail-banner {
+  border-radius: 32px !important;
+}
+
+html.beta .screen-art {
+  border-radius: 32px;
+}
+
+html.beta .modal-panel {
+  border-radius: 28px;
+}
+
+html.beta .empty-state {
+  border-radius: 28px;
+}
+
+html.beta .source-item,
+html.beta .list-row,
+html.beta .list-row-thumb {
+  border-radius: 20px;
+}
+
+html.beta .b-submenu,
+html.beta .pd-mobile-submenu {
+  border-radius: 24px;
+}
+
+html.beta .field,
+html.beta .catalog-search,
+html.beta .pd-tab-panel input {
+  border-radius: 16px;
+}
+
+html.beta .source-item,
+html.beta .list-row {
+  overflow: hidden;
+}
+
+html.beta .list-row-thumb {
+  overflow: hidden;
+}
+
+html.beta .progress-line {
+  border-radius: 999px;
+}
+
+html.beta .b-submenu-grid a,
+html.beta .pd-mobile-submenu-grid a {
+  border-radius: 14px;
+}
+
+html.beta .pd-tab-panel .skeleton.h-28 {
+  border-radius: 24px;
+}
+
+@media (max-width: 767px) {
+  html.beta .pd-detail-banner {
+    border-radius: 26px !important;
+  }
+
+  html.beta .screen-art {
+    border-radius: 24px;
+  }
+}
+
+/* ------------------------ desktop nav links glass ------------------------- */
+html.beta .b-nav[data-tight] .b-nav-in:before {
+  opacity: 0;
+}
+
+@media (min-width: 1024px) {
+  html.beta .b-links {
+    padding: 4px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    background: rgba(18, 18, 21, 0.42);
+    -webkit-backdrop-filter: blur(22px) saturate(1.8);
+    backdrop-filter: blur(22px) saturate(1.8);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.28), inset 0 1px rgba(255, 255, 255, 0.16);
+  }
+}
+
+/* ------------------------------- Top 10 ----------------------------------- */
+html.beta .top10-head .title-section {
+  font-size: clamp(1.55rem, 2.2vw, 2.1rem);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+html.beta .top10-head .b-more {
+  font-size: 15px;
+}
+
+html.beta .hand-rank {
+  transform: translateX(-50%);
+}
+
+/* ---------------------------- custom selects ------------------------------ */
+html.beta .pd-select {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+html.beta .pd-select-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  height: 42px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+html.beta .pd-select-trigger:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+html.beta .pd-select-trigger:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.55);
+  outline-offset: 2px;
+}
+
+html.beta .pd-select-trigger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+html.beta .pd-select-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html.beta .pd-select-caret {
+  flex: none;
+  opacity: 0.65;
+  transition: transform 0.18s ease;
+}
+
+html.beta .pd-select-caret.is-open {
+  transform: rotate(180deg);
+}
+
+html.beta .catalog-select {
+  min-width: 178px;
+}
+
+html.beta .catalog-select .pd-select-trigger {
+  width: 100%;
+}
+
+html.beta .player-select .pd-select-trigger {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 13px;
+}
+
+/* Inline variant used in the Top 10 heading. */
+html.beta .pd-select-inline .pd-select-trigger {
+  height: auto;
+  padding: 2px 2px 4px;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.32);
+  border-radius: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: clamp(15px, 1.15vw, 18px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+html.beta .pd-select-inline .pd-select-trigger:hover {
+  border-color: rgba(255, 255, 255, 0.7);
+  background: transparent;
+  color: #fff;
+}
+
+html.beta .pd-select-menu {
+  position: fixed;
+  z-index: 260;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  overflow: auto;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 22px;
+  background: rgba(16, 16, 19, 0.92);
+  -webkit-backdrop-filter: blur(26px) saturate(1.8);
+  backdrop-filter: blur(26px) saturate(1.8);
+  box-shadow: 0 28px 70px -18px rgba(0, 0, 0, 0.85), inset 0 1px rgba(255, 255, 255, 0.12);
+  animation: pdSelectIn 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: top center;
+}
+
+html.beta .pd-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+html.beta .pd-select-option.is-active {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+html.beta .pd-select-option.is-selected {
+  color: #fff;
+  font-weight: 600;
+}
+
+html.beta .pd-select-option.is-selected svg {
+  color: var(--brand, #fff);
+}
+
+@keyframes pdSelectIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 640px) {
+  html.beta .catalog-select {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.beta .pd-select-menu {
+    animation-duration: 1ms !important;
+  }
+}

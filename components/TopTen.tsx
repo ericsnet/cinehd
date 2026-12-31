@@ -6,6 +6,20 @@ import type { HomeRow, TitleSummary } from "@/lib/types";
 import { formatRating, imgSrcSet, mediaUrl } from "@/lib/utils";
 import { useWatchlist } from "@/lib/client";
 import { Icon } from "./Icon";
+import { RatingStar } from "./RatingStar";
+import { Select } from "./Select";
+
+const TYPE_OPTIONS = [
+  { value: "all", label: "titles" },
+  { value: "movie", label: "movies" },
+  { value: "tv", label: "series" },
+];
+
+const RANGE_OPTIONS = [
+  { value: "week", label: "this week" },
+  { value: "month", label: "this month" },
+  { value: "all", label: "all time" },
+];
 
 export function TopTen({ rows }: { rows: HomeRow[] }) {
   const [typeFilter, setTypeFilter] = useState<"all" | "movie" | "tv">("all");
@@ -42,20 +56,26 @@ export function TopTen({ rows }: { rows: HomeRow[] }) {
 
   return (
     <section ref={sectionRef} className="b-section page-max page-x w-full" aria-label="Top 10">
-      <div className="b-head">
+      <div className="b-head top10-head">
         <h2 className="title-section">
           <span className="phrase inline-flex flex-wrap items-center gap-2">
             Top 10
-            <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as "all" | "movie" | "tv")} className="border-b border-white/25 bg-transparent text-[13px] font-medium text-white/70 outline-none">
-              <option value="all" className="bg-black">titles</option>
-              <option value="movie" className="bg-black">movies</option>
-              <option value="tv" className="bg-black">series</option>
-            </select>
-            <select value={range} onChange={(event) => setRange(event.target.value as "week" | "month" | "all")} className="border-b border-white/25 bg-transparent text-[13px] font-medium text-white/70 outline-none">
-              <option value="week" className="bg-black">this week</option>
-              <option value="month" className="bg-black">this month</option>
-              <option value="all" className="bg-black">all time</option>
-            </select>
+            <Select
+              variant="inline"
+              ariaLabel="Tipo de contenido"
+              value={typeFilter}
+              onChange={(value) => setTypeFilter(value as "all" | "movie" | "tv")}
+              options={TYPE_OPTIONS}
+              className="top10-select"
+            />
+            <Select
+              variant="inline"
+              ariaLabel="Periodo"
+              value={range}
+              onChange={(value) => setRange(value as "week" | "month" | "all")}
+              options={RANGE_OPTIONS}
+              className="top10-select"
+            />
           </span>
         </h2>
         <TransitionLink className="b-more" href="/buscar">All charts</TransitionLink>
@@ -97,7 +117,7 @@ export function TopTen({ rows }: { rows: HomeRow[] }) {
           {activeItem.title}
         </h3>
         <p key={`${activeItem.slug}-meta`} className="pd-title-swap mt-2.5 flex flex-wrap items-center gap-3 text-[15px] text-white/60">
-          <span className="text-amber-400/80">★ {formatRating(activeItem.rating)}</span>
+          <span className="rating"><RatingStar size={15} /> {formatRating(activeItem.rating)}</span>
           <span>{activeItem.year}</span>
           <span>{activeItem.type === "movie" ? "Movie" : "TV show"}</span>
           <span className="text-white/40">{activeItem.genres?.[0]?.name || ""}</span>

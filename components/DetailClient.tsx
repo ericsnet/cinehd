@@ -24,6 +24,8 @@ import {
 } from "@/lib/client";
 import { translate } from "@/lib/i18n";
 import { Icon } from "./Icon";
+import { RatingStar } from "./RatingStar";
+import { Select } from "./Select";
 import { Modal } from "./Modal";
 import { SourcePanel } from "./SourcePanel";
 import { TransitionLink } from "./TransitionLink";
@@ -504,7 +506,7 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
                 )}
               </h1>
               <div className="pd-hero-meta">
-                <span>★ {formatRating(title.rating)}</span>
+                <span className="rating"><RatingStar size={15} /> {formatRating(title.rating)}</span>
                 <span>{title.year}</span>
                 {title.type === "tv" ? (
                   <>
@@ -677,25 +679,32 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
         {title.type === "tv" && tab === "episodes" ? (
           <section className="pd-tab-panel mt-6" key="tab-episodes">
             <div className="flex flex-wrap items-center gap-3">
-              <select
-                className="h-9 rounded-lg border border-white/10 bg-white/[0.05] px-3 text-[15px] text-white/75 outline-none"
-                value={season}
-                onChange={(event) => {
-                  const nextSeason = Number(event.target.value);
+              <Select
+                variant="field"
+                ariaLabel="Temporada"
+                value={String(season)}
+                onChange={(next) => {
+                  const nextSeason = Number(next);
                   seasonTouchedRef.current = true;
                   setSeason(nextSeason);
                   router.replace(`/serie/${title.slug}?s=${nextSeason}`, { scroll: false });
                 }}
-              >
-                {seasons.map((item) => (
-                  <option key={item.seasonNumber} value={item.seasonNumber}>{item.name || `Season ${item.seasonNumber}`}</option>
-                ))}
-              </select>
+                options={seasons.map((item) => ({
+                  value: String(item.seasonNumber),
+                  label: item.name || `Season ${item.seasonNumber}`,
+                }))}
+              />
               <input value={episodeSearch} onChange={(event) => setEpisodeSearch(event.target.value)} placeholder="Find an episode" className="h-9 min-w-[220px] flex-1 rounded-lg border border-white/10 bg-white/[0.05] px-3 text-[15px] text-white outline-none placeholder:text-white/30" />
-              <select className="h-9 rounded-lg border border-white/10 bg-white/[0.05] px-3 text-[15px] text-white/75 outline-none" value={episodeSort} onChange={(event) => setEpisodeSort(event.target.value as "oldest" | "newest")}>
-                <option value="oldest">Oldest</option>
-                <option value="newest">Newest</option>
-              </select>
+              <Select
+                variant="field"
+                ariaLabel="Orden de episodios"
+                value={episodeSort}
+                onChange={(next) => setEpisodeSort(next as "oldest" | "newest")}
+                options={[
+                  { value: "oldest", label: "Oldest" },
+                  { value: "newest", label: "Newest" },
+                ]}
+              />
               <div className="flex rounded-lg border border-white/10 bg-white/[0.04] p-1 text-[14px]">
                 {(["numbers", "list", "cards"] as const).map((mode) => (
                   <button key={mode} type="button" className={`rounded-md px-2.5 py-1 capitalize ${episodeView === mode ? "bg-white text-black" : "text-white/50"}`} onClick={() => setEpisodeView(mode)}>{mode}</button>

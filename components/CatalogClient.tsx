@@ -10,6 +10,7 @@ import { useLang } from "@/lib/client";
 import { translate } from "@/lib/i18n";
 import { TitleCard } from "./TitleCard";
 import { Icon } from "./Icon";
+import { Select } from "./Select";
 
 interface CatalogResponse {
   items: TitleSummary[];
@@ -73,6 +74,17 @@ export function CatalogClient({ kind }: { kind: CatalogKind }) {
     updateParams({ q: query.trim() || null });
   };
 
+  const genreOptions = [
+    { value: "", label: t("allGenres") },
+    ...genres.map((item) => ({ value: String(item.id), label: item.name })),
+  ];
+  const sortOptions = [
+    { value: "popularity", label: t("popular") },
+    { value: "rating", label: t("rating") },
+    { value: "year", label: t("newest") },
+    { value: "title", label: t("sortTitle") },
+  ];
+
   return (
     <main className="page-wrap page-main">
       <p className="kicker">{t("grid")}</p>
@@ -91,28 +103,20 @@ export function CatalogClient({ kind }: { kind: CatalogKind }) {
             aria-label={t("searchCatalog")}
           />
         </div>
-        <select
+        <Select
           value={genre}
-          onChange={(event) => updateParams({ genre: event.target.value || null })}
-          aria-label={t("genre")}
-        >
-          <option value="">{t("allGenres")}</option>
-          {genres.map((item) => (
-            <option key={item.id} value={String(item.id)}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-        <select
+          onChange={(next) => updateParams({ genre: next || null })}
+          options={genreOptions}
+          ariaLabel={t("genre")}
+          className="catalog-select"
+        />
+        <Select
           value={sort}
-          onChange={(event) => updateParams({ sort: event.target.value === "popularity" ? null : event.target.value })}
-          aria-label={t("sort")}
-        >
-          <option value="popularity">{t("popular")}</option>
-          <option value="rating">{t("rating")}</option>
-          <option value="year">{t("newest")}</option>
-          <option value="title">{t("sortTitle")}</option>
-        </select>
+          onChange={(next) => updateParams({ sort: next === "popularity" ? null : next })}
+          options={sortOptions}
+          ariaLabel={t("sort")}
+          className="catalog-select"
+        />
         <button type="submit" className="btn btn-small btn-primary">
           <Icon name="search" size={15} />
           {t("search")}

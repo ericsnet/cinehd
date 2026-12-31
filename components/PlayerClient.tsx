@@ -16,6 +16,7 @@ import {
 } from "@/lib/client";
 import { translate } from "@/lib/i18n";
 import { Icon } from "./Icon";
+import { Select } from "./Select";
 
 interface HlsLevel {
   height?: number;
@@ -971,24 +972,26 @@ export function PlayerClient({
                 {fmtTime(currentTime)} / {fmtTime(duration)}
               </span>
               <span className="player-spacer" />
-              <select
-                className="lang-select"
-                value={level}
-                onChange={(event) => {
-                  const value = Number(event.target.value);
-                  setLevel(value);
-                  if (hlsRef.current) hlsRef.current.currentLevel = value;
-                }}
-                aria-label="Calidad"
-                style={{ display: levels.length ? "block" : "none" }}
-              >
-                <option value={-1}>Auto</option>
-                {levels.map((item, index) => (
-                  <option key={index} value={index}>
-                    {item.height ? `${item.height}p` : `${Math.round((item.bitrate || 0) / 1000)} kbps`}
-                  </option>
-                ))}
-              </select>
+              {levels.length ? (
+                <Select
+                  variant="field"
+                  ariaLabel="Calidad"
+                  value={String(level)}
+                  onChange={(next) => {
+                    const value = Number(next);
+                    setLevel(value);
+                    if (hlsRef.current) hlsRef.current.currentLevel = value;
+                  }}
+                  options={[
+                    { value: "-1", label: "Auto" },
+                    ...levels.map((item, index) => ({
+                      value: String(index),
+                      label: item.height ? `${item.height}p` : `${Math.round((item.bitrate || 0) / 1000)} kbps`,
+                    })),
+                  ]}
+                  className="player-select"
+                />
+              ) : null}
               <button type="button" className="player-btn" onClick={toggleMute} aria-label="Silenciar">
                 <Icon key={muted ? "mute" : "volume"} name={muted ? "mute" : "volume"} size={16} className="pd-icon-swap" />
               </button>

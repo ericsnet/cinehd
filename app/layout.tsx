@@ -69,6 +69,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="stylesheet" href="/css/announcements.css" />
         <link rel="stylesheet" href="/peliculas/animations.css" />
         <link rel="stylesheet" href="/peliculas/catalog-ui.css" />
+        <link rel="stylesheet" href="/peliculas/ui-refresh.css" />
       </head>
       <body>
         <Providers>
