@@ -125,6 +125,7 @@ export function sortedTitles(sort: string): Title[] {
   if (sort === "popularity") items.sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
   else if (sort === "year") items.sort((a, b) => b.year - a.year);
   else if (sort === "rating") items.sort((a, b) => b.rating - a.rating);
+  else if (sort === "title") items.sort((a, b) => a.title.localeCompare(b.title, "es"));
   else items.sort((a, b) => (b.popularity || b.rating) - (a.popularity || a.rating));
   return items;
 }

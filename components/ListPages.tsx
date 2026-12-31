@@ -209,10 +209,6 @@ export function ContinueClient() {
             const title = queries[index]?.data;
             const pct =
               entry.duration > 0 ? Math.min(100, Math.round((entry.time / entry.duration) * 100)) : 0;
-            const href =
-              entry.type === "tv"
-                ? `/ver/tv/${entry.titleSlug}?s=${entry.season || 1}&e=${entry.episode || 1}`
-                : `/ver/movie/${entry.titleSlug}`;
             const detail =
               entry.type === "tv" ? `/serie/${entry.titleSlug}` : `/pelicula/${entry.titleSlug}`;
             return (
@@ -246,7 +242,7 @@ export function ContinueClient() {
                     <i style={{ transform: `scaleX(${pct / 100})` }} />
                   </div>
                 </div>
-                <Link href={href} className="btn btn-small btn-primary">
+                <Link href={detail} className="btn btn-small btn-primary">
                   <Icon name="play" size={14} />
                   {t("resume")}
                 </Link>

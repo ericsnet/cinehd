@@ -14,7 +14,7 @@ export function TitleCard({ item, priority = false }: { item: TitleSummary; prio
   const seed = `${item.type}-${item.id}`;
   const src = mediaUrl(item.posterPath, "poster", 400, "webp", seed);
   const srcSet = imgSrcSet(item.posterPath, "poster", POSTER_WIDTHS, "webp", seed);
-  const [preview, setPreview] = useState<{ left: number; top: number } | null>(null);
+  const [preview, setPreview] = useState<{ left: number; top: number; exiting: boolean } | null>(null);
   const openTimer = useRef<number | null>(null);
   const closeTimer = useRef<number | null>(null);
 
@@ -27,19 +27,25 @@ export function TitleCard({ item, priority = false }: { item: TitleSummary; prio
 
   const openPreview = (el: HTMLElement) => {
     clearTimers();
+    if (preview) {
+      setPreview((current) => (current ? { ...current, exiting: false } : current));
+      return;
+    }
     openTimer.current = window.setTimeout(() => {
       const rect = el.getBoundingClientRect();
       const width = 360;
       setPreview({
         left: Math.max(12, Math.min(window.innerWidth - width - 12, rect.left - 24)),
         top: Math.max(84, rect.top - 310),
+        exiting: false,
       });
     }, 950);
   };
 
   const scheduleClose = () => {
     clearTimers();
-    closeTimer.current = window.setTimeout(() => setPreview(null), 180);
+    setPreview((current) => (current ? { ...current, exiting: true } : current));
+    closeTimer.current = window.setTimeout(() => setPreview(null), 190);
   };
 
   return (
@@ -56,7 +62,15 @@ export function TitleCard({ item, priority = false }: { item: TitleSummary; prio
         </div>
       </article>
       {preview && typeof document !== "undefined" ? createPortal(
-        <div className="pd-card-preview fixed z-[150] hidden w-[360px] overflow-hidden rounded-2xl border border-white/10 bg-[#0b0b0d] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)] md:block" style={{ left: preview.left, top: preview.top }} onMouseEnter={clearTimers} onMouseLeave={scheduleClose}>
+        <div
+          className={`pd-card-preview fixed z-[150] hidden w-[360px] overflow-hidden rounded-2xl border border-white/10 bg-[#0b0b0d] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)] md:block${preview.exiting ? " is-exiting" : ""}`}
+          style={{ left: preview.left, top: preview.top }}
+          onMouseEnter={() => {
+            clearTimers();
+            setPreview((current) => (current ? { ...current, exiting: false } : current));
+          }}
+          onMouseLeave={scheduleClose}
+        >
           <div className="relative aspect-video overflow-hidden">
             <img src={mediaUrl(item.backdropPath || item.posterPath, "backdrop", 800, "webp", seed)} alt="" className="h-full w-full object-cover" />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0b0b0d] via-black/10 to-transparent" />

@@ -14,6 +14,7 @@ import {
   mediaUrl,
 } from "@/lib/utils";
 import {
+  ensureServerStateHydrated,
   removeProgress,
   saveProgress,
   saveSourcePref,
@@ -45,6 +46,7 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
   const [toast, setToast] = useState("");
   const [season, setSeason] = useState(1);
   const seasonTouchedRef = useRef(false);
+  const [progressReady, setProgressReady] = useState(false);
   const [selectedSource, setSelectedSource] = useState("");
   const [movieBusy, setMovieBusy] = useState("");
   const [storeMessage, setStoreMessage] = useState("");
@@ -112,6 +114,16 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
 
   useEffect(() => {
     seasonTouchedRef.current = false;
+    let alive = true;
+    setProgressReady(false);
+    ensureServerStateHydrated()
+      .catch(() => {})
+      .finally(() => {
+        if (alive) setProgressReady(true);
+      });
+    return () => {
+      alive = false;
+    };
   }, [slug]);
 
   useEffect(() => {
@@ -122,12 +134,12 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
 
   useEffect(() => {
     if (!title || title.type !== "tv") return;
-    if (seasonTouchedRef.current) return;
+    if (!progressReady || seasonTouchedRef.current) return;
     if (Number(searchParams.get("s") || 0) > 0) return;
     const saved = progressMap[title.slug];
     const savedSeason = Number(saved?.season || 0);
     if (saved?.type === "tv" && savedSeason > 0) setSeason(savedSeason);
-  }, [title, progressMap, searchParams]);
+  }, [title, progressMap, searchParams, progressReady]);
 
   useEffect(() => {
     if (!title) return;
@@ -218,7 +230,8 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
     selectedEpisode > 0
       ? episodes.find((item) => item.episodeNumber === selectedEpisode)
       : undefined;
-  const progress = progressMap[title.slug];
+  const storedProgress = progressMap[title.slug];
+  const progress = progressReady ? storedProgress : undefined;
   const resumeEntry =
     title.type === "tv" &&
     progress?.type === "tv" &&
@@ -239,8 +252,9 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
     Boolean(progress) &&
     (title.type !== "tv" ||
       (Boolean(resumeEntry) && (selectedEpisode === 0 || selectedEpisode === savedEpisode)));
-  const playButtonLabel =
-    title.type === "tv"
+  const playButtonLabel = !progressReady
+    ? t("loading")
+    : title.type === "tv"
       ? isResuming
         ? `${t("resume")} T${playSeason || savedSeason || 1} E${playEpisode || 1}`
         : `Watch S${playSeason || 1} E${playEpisode || 1}`
@@ -261,6 +275,7 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
   };
 
   const openPlay = () => {
+    if (!progressReady) return;
     setSourcesOpen(true);
   };
 
@@ -514,7 +529,7 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
               </div>
             </div>
             <div className="pd-detail-actions">
-              <button type="button" className="pd-watch" onClick={openPlay}>
+              <button type="button" className="pd-watch" onClick={openPlay} disabled={!progressReady} aria-busy={!progressReady}>
                 <span className="pd-watch-disc" aria-hidden="true">
                   <Icon name="play" size={16} />
                 </span>

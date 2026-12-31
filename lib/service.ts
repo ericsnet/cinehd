@@ -168,16 +168,31 @@ export async function searchAll(query: string): Promise<Title[]> {
   return searchTitles(clean);
 }
 
+function isAnimeTitle(item: Title): boolean {
+  if (item.type !== "tv") return false;
+  const hasAnimation = item.genres.some(
+    (genre) => genre.id === 16 || /animaci[oó]n|animation/i.test(genre.name),
+  );
+  if (!hasAnimation) return false;
+  const japaneseLanguage = String(item.originalLanguage || "").toLowerCase() === "ja";
+  const japanCountry = (item.productionCountries || []).some((country) => /jap[oó]n|japan/i.test(country));
+  return japaneseLanguage || japanCountry;
+}
+
 export async function browseTitles(options: {
   type?: string;
   genre?: string;
   year?: string;
   sort?: string;
+  query?: string;
+  anime?: boolean;
   page?: number;
   lang?: string;
 }): Promise<{ items: ReturnType<typeof titleSummary>[]; page: number; totalPages: number }> {
   let items = sortedTitles(options.sort || "popularity");
-  if (options.type === "movie" || options.type === "tv") {
+  if (options.anime || options.type === "anime") {
+    items = items.filter(isAnimeTitle);
+  } else if (options.type === "movie" || options.type === "tv") {
     items = items.filter((item) => item.type === options.type);
   }
   if (options.genre) {
@@ -187,6 +202,17 @@ export async function browseTitles(options: {
         (genre) => String(genre.id) === wanted || genre.name.toLowerCase() === wanted,
       ),
     );
+  }
+  if (options.query) {
+    const q = String(options.query).trim().toLowerCase();
+    if (q) {
+      items = items.filter((item) =>
+        [item.title, item.originalTitle || "", item.overview || "", ...item.genres.map((genre) => genre.name)]
+          .join(" ")
+          .toLowerCase()
+          .includes(q),
+      );
+    }
   }
   if (options.year) {
     const year = Number(options.year);

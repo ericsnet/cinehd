@@ -9,6 +9,7 @@ import { useLang, useWatchlist } from "@/lib/client";
 import { translate } from "@/lib/i18n";
 import { Row } from "./Row";
 import { TopTen } from "./TopTen";
+import { ContinueRow } from "./ContinueRow";
 import { Icon } from "./Icon";
 import { AsciiDust } from "./AsciiDust";
 import { TransitionLink } from "./TransitionLink";
@@ -409,6 +410,7 @@ export function HomeClient() {
 
       <div className="b-blocks">
         <TopTen rows={data?.rows || []} />
+        <ContinueRow />
         {isLoading && !data
           ? Array.from({ length: 3 }).map((_, index) => (
               <Row key={index} title="Cargando…" items={[]} loading />

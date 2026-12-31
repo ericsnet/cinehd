@@ -1,0 +1,233 @@
+/* Navigation submenus, catalog pages, preview exit and compact glass header. */
+
+html.beta .b-nav nav {
+  overflow: visible;
+}
+
+html.beta .b-nav-item {
+  position: relative;
+}
+
+.b-submenu-hold {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  z-index: 80;
+  padding-top: 12px;
+  transform: translateX(-50%);
+}
+
+.b-submenu {
+  width: min(420px, 78vw);
+  max-height: min(64vh, 430px);
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  background: rgba(14, 14, 17, 0.9);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(24px) saturate(1.7);
+  backdrop-filter: blur(24px) saturate(1.7);
+}
+
+.b-submenu-all {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.b-submenu-all:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.b-submenu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  margin-top: 6px;
+}
+
+.b-submenu-grid a {
+  padding: 7px 10px;
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 13px;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.b-submenu-grid a:hover,
+.b-submenu-grid a:focus-visible {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+/* Mobile / tablet submenu accordion above the bottom tab bar. */
+.pd-mobile-submenu {
+  position: fixed;
+  right: 10px;
+  bottom: calc(62px + env(safe-area-inset-bottom));
+  left: 10px;
+  z-index: 50;
+  max-height: 66vh;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 20px;
+  background: rgba(14, 14, 17, 0.9);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(24px) saturate(1.7);
+  backdrop-filter: blur(24px) saturate(1.7);
+}
+
+.pd-mobile-submenu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  color: #fff;
+  font-size: 14px;
+}
+
+.pd-mobile-submenu-head button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.pd-mobile-submenu-all {
+  display: block;
+  padding: 8px 6px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pd-mobile-submenu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.pd-mobile-submenu-grid a {
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 12.5px;
+}
+
+.pd-mobile-submenu-grid a:active {
+  background: rgba(255, 255, 255, 0.13);
+  color: #fff;
+}
+
+/* Catalog toolbar and pagination. */
+.catalog-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 24px;
+}
+
+.catalog-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 240px;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.catalog-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #fff;
+  font-size: 14px;
+}
+
+.catalog-toolbar select {
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  background: #161618;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 13px;
+}
+
+.catalog-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 28px;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 12px;
+}
+
+/* Preview enter already exists; add a matching exit animation. */
+html.beta .pd-card-preview.is-exiting {
+  pointer-events: none;
+  animation: pdPreviewOut 180ms var(--pd-ease-in, cubic-bezier(0.4, 0, 1, 1)) both;
+}
+
+@keyframes pdPreviewOut {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(6px) scale(0.97); }
+}
+
+/* Compact/mobile top header gets a glassmorphism surface. */
+@media (max-width: 767px) {
+  html.beta .stage {
+    margin-top: 68px;
+  }
+}
+
+@media (max-width: 1023px) {
+  html.beta .b-nav .b-nav-in {
+    width: calc(100% - 20px);
+    height: 58px;
+    margin: 10px 10px 0;
+    padding-inline: 16px;
+    border-radius: 999px;
+  }
+
+  html.beta .b-nav .b-nav-in:before {
+    opacity: 1;
+    border-radius: 999px;
+    background: rgba(14, 14, 17, 0.58);
+    -webkit-backdrop-filter: blur(24px) saturate(1.8);
+    backdrop-filter: blur(24px) saturate(1.8);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35), inset 0 1px rgba(255, 255, 255, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  }
+
+  html.beta nav[aria-label="Navegación móvil"] {
+    display: flex !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.beta .pd-card-preview,
+  html.beta .pd-card-preview.is-exiting {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+  }
+}

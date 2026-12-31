@@ -20,6 +20,8 @@ export async function GET(request: Request) {
     genre: url.searchParams.get("genre") || undefined,
     year: url.searchParams.get("year") || undefined,
     sort: url.searchParams.get("sort") || undefined,
+    query: url.searchParams.get("q") || undefined,
+    anime: url.searchParams.get("anime") === "1",
     page: Number(url.searchParams.get("page") || 1),
   });
   return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });

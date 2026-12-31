@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { Episode, FileStatus, SourceItem, Title } from "@/lib/types";
 import { apiUrl } from "@/lib/utils";
 import {
+  ensureServerStateHydrated,
   readProgress,
   removeProgress,
   saveProgress,
@@ -97,6 +98,7 @@ export function PlayerClient({
   const season = Number(searchParams.get("s") || 1) || 1;
   const episode = Number(searchParams.get("e") || 1) || 1;
 
+  const [stateReady, setStateReady] = useState(false);
   const [failedTick, setFailedTick] = useState(0);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [playing, setPlaying] = useState(false);
@@ -136,8 +138,20 @@ export function PlayerClient({
 
   const title = titleQuery.data;
 
+  useEffect(() => {
+    let alive = true;
+    ensureServerStateHydrated()
+      .catch(() => {})
+      .finally(() => {
+        if (alive) setStateReady(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const getSavedEmbedProgress = useCallback(() => {
-    if (!title) return null;
+    if (!title || !stateReady) return null;
     const progress = readProgress()[title.slug];
     if (!progress) return null;
     const sameEpisode =
@@ -148,7 +162,7 @@ export function PlayerClient({
     if (time <= 5) return null;
     if (duration > 0 && time >= duration - 10) return null;
     return { time, duration };
-  }, [title, season, episode]);
+  }, [title, season, episode, stateReady]);
 
   const sourcesQuery = useQuery<SourceItem[]>({
     queryKey: ["sources", title?.tmdbId, type, season, episode],
@@ -217,7 +231,7 @@ export function PlayerClient({
     [selectedSource],
   );
   const embedUrl = useMemo(() => {
-    if (!selectedSource || !isEmbed) return "";
+    if (!selectedSource || !isEmbed || !stateReady) return "";
     try {
       const url = new URL(selectedSource.url);
       if (party) url.searchParams.set("party", party.slice(0, 120));
@@ -231,7 +245,7 @@ export function PlayerClient({
     } catch {
       return selectedSource.url;
     }
-  }, [selectedSource, isEmbed, party, getSavedEmbedProgress]);
+  }, [selectedSource, isEmbed, party, getSavedEmbedProgress, stateReady]);
 
   const maybeSeekEmbed = useCallback(() => {
     const pending = pendingSeekRef.current;
@@ -338,7 +352,7 @@ export function PlayerClient({
   }, [isEmbed, saveEmbedProgress, saveNow]);
 
   useEffect(() => {
-    if (!isEmbed) return;
+    if (!isEmbed || !stateReady) return;
     embedTimeRef.current = 0;
     embedDurationRef.current = 0;
     lastSavedRef.current = 0;
@@ -347,7 +361,7 @@ export function PlayerClient({
     setPlaying(false);
     const saved = getSavedEmbedProgress();
     pendingSeekRef.current = saved?.time ?? null;
-  }, [isEmbed, selectedSource, slug, season, episode, getSavedEmbedProgress]);
+  }, [isEmbed, selectedSource, slug, season, episode, getSavedEmbedProgress, stateReady]);
 
   const markFailed = useCallback(
     (sourceName: string) => {
@@ -387,6 +401,7 @@ export function PlayerClient({
   }, [slug, season, episode]);
 
   useEffect(() => {
+    if (!stateReady) return;
     if (isEmbed) {
       if (hlsRef.current) {
         hlsRef.current.destroy();
@@ -476,7 +491,7 @@ export function PlayerClient({
       video.removeAttribute("src");
       video.load();
     };
-  }, [selectedSource, slug, season, episode, title?.type, tryNextSource, isEmbed]);
+  }, [selectedSource, slug, season, episode, title?.type, tryNextSource, isEmbed, stateReady]);
 
   useEffect(() => {
     if (!isEmbed) return;

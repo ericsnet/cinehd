@@ -98,7 +98,8 @@ function readWatchlist(): string[] {
 
 const SYNC_KEYS = new Set(["watchlist", "progress", "source", "history"]);
 let applyingRemote = false;
-let hydrated = false;
+let hydrationPromise: Promise<void> | null = null;
+let stateReady = false;
 let syncTimer = 0;
 let flushInFlight = false;
 let retryDelay = 0;
@@ -171,9 +172,7 @@ function writeJSON(key: string, value: unknown): void {
   } catch {}
 }
 
-export async function hydrateServerState(): Promise<void> {
-  if (typeof window === "undefined" || hydrated) return;
-  hydrated = true;
+async function performServerHydration(): Promise<void> {
   try {
     const response = await fetch(`${BASE}/api/user/state`, {
       cache: "no-store",
@@ -231,6 +230,27 @@ export async function hydrateServerState(): Promise<void> {
   } catch {
     applyingRemote = false;
   }
+}
+
+export function hydrateServerState(): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  if (!hydrationPromise) {
+    hydrationPromise = performServerHydration()
+      .catch(() => {})
+      .finally(() => {
+        stateReady = true;
+        window.dispatchEvent(new CustomEvent(EVENT));
+      });
+  }
+  return hydrationPromise;
+}
+
+export function isServerStateReady(): boolean {
+  return typeof window === "undefined" || stateReady;
+}
+
+export async function ensureServerStateHydrated(): Promise<void> {
+  await hydrateServerState();
 }
 
 function subscribe(cb: () => void): () => void {
