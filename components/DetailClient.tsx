@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Episode, Title } from "@/lib/types";
 import {
@@ -44,6 +44,7 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
   const [trailerOpen, setTrailerOpen] = useState(false);
   const [toast, setToast] = useState("");
   const [season, setSeason] = useState(1);
+  const seasonTouchedRef = useRef(false);
   const [selectedSource, setSelectedSource] = useState("");
   const [movieBusy, setMovieBusy] = useState("");
   const [storeMessage, setStoreMessage] = useState("");
@@ -110,17 +111,23 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
   });
 
   useEffect(() => {
-    if (!title) return;
-    if (title.type !== "tv") return;
+    seasonTouchedRef.current = false;
+  }, [slug]);
+
+  useEffect(() => {
+    if (!title || title.type !== "tv") return;
     const wanted = Number(searchParams.get("s") || 0);
-    if (wanted > 0) {
-      setSeason(wanted);
-      return;
-    }
+    if (wanted > 0) setSeason(wanted);
+  }, [title, searchParams]);
+
+  useEffect(() => {
+    if (!title || title.type !== "tv") return;
+    if (seasonTouchedRef.current) return;
+    if (Number(searchParams.get("s") || 0) > 0) return;
     const saved = progressMap[title.slug];
     const savedSeason = Number(saved?.season || 0);
     if (saved?.type === "tv" && savedSeason > 0) setSeason(savedSeason);
-  }, [title, searchParams, progressMap]);
+  }, [title, progressMap, searchParams]);
 
   useEffect(() => {
     if (!title) return;
@@ -655,7 +662,16 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
         {title.type === "tv" && tab === "episodes" ? (
           <section className="pd-tab-panel mt-6" key="tab-episodes">
             <div className="flex flex-wrap items-center gap-3">
-              <select className="h-9 rounded-lg border border-white/10 bg-white/[0.05] px-3 text-[15px] text-white/75 outline-none" value={season} onChange={(event) => setSeason(Number(event.target.value))}>
+              <select
+                className="h-9 rounded-lg border border-white/10 bg-white/[0.05] px-3 text-[15px] text-white/75 outline-none"
+                value={season}
+                onChange={(event) => {
+                  const nextSeason = Number(event.target.value);
+                  seasonTouchedRef.current = true;
+                  setSeason(nextSeason);
+                  router.replace(`/serie/${title.slug}?s=${nextSeason}`, { scroll: false });
+                }}
+              >
                 {seasons.map((item) => (
                   <option key={item.seasonNumber} value={item.seasonNumber}>{item.name || `Season ${item.seasonNumber}`}</option>
                 ))}
