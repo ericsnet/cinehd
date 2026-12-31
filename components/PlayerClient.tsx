@@ -557,6 +557,11 @@ export function PlayerClient({
       if (fromBeamcube && data.player !== "beamcube") return;
 
       const eventName = String(data.event || "");
+      const errorEvent =
+        eventName === "error" ||
+        eventName === "failed" ||
+        eventName === "fatal" ||
+        Boolean((data as { error?: unknown }).error);
       const nextSeason = Number(data.season);
       const nextEpisodeNumber = Number(data.episode);
       if (
@@ -596,7 +601,7 @@ export function PlayerClient({
       }
 
       const readyEvent = eventName === "ready" || eventName === "loadedmetadata";
-      if (!embedReadyRef.current && !readyEvent) return;
+      if (!embedReadyRef.current && !readyEvent && !errorEvent) return;
 
       const time = Number(data.time);
       const duration = Number(data.duration);
@@ -605,17 +610,32 @@ export function PlayerClient({
         setDuration(duration);
       }
       if (Number.isFinite(time) && time >= 0) {
-        embedTimeRef.current = time;
-        setCurrentTime(time);
         const pending = pendingSeekRef.current;
-        if (pending !== null && (eventName === "seeked" || Math.abs(time - pending) <= 5)) {
-          pendingSeekRef.current = null;
+        const waitingSeek =
+          !errorEvent && pending !== null && eventName === "time" && Math.abs(time - pending) > 10;
+        const zeroOnError = errorEvent && time <= 0 && embedTimeRef.current > 0;
+        if (!waitingSeek && !zeroOnError) {
+          embedTimeRef.current = time;
+          setCurrentTime(time);
+          if (pending !== null && (eventName === "seeked" || Math.abs(time - pending) <= 5)) {
+            pendingSeekRef.current = null;
+          }
         }
       }
 
       if (readyEvent) {
         embedReadyRef.current = true;
         maybeSeekEmbed();
+        return;
+      }
+      if (errorEvent) {
+        // Un error del iframe no debe borrar el último tiempo bueno: se guarda
+        // antes de que el reproductor se quede sin señal.
+        setPlaying(false);
+        if (title && embedTimeRef.current > 0) {
+          embedReadyRef.current = true;
+          saveEmbedProgress(true);
+        }
         return;
       }
       if (eventName === "play") {
@@ -628,7 +648,7 @@ export function PlayerClient({
         if (title) {
           const totalDuration =
             Number.isFinite(duration) && duration > 0 ? duration : embedDurationRef.current;
-          if (totalDuration > 0 && Number.isFinite(time) && time >= totalDuration - 15) {
+          if (totalDuration > 60 && Number.isFinite(time) && time >= totalDuration - 15) {
             removeProgress(title.slug);
           } else {
             saveEmbedProgress(false);
