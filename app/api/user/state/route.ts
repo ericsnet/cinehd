@@ -8,10 +8,14 @@ const MAX_BODY = 32 * 1024;
 function sameOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
   if (!origin) return true;
-  const host = request.headers.get("host");
+  const forwardedHost = String(request.headers.get("x-forwarded-host") || "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  const host = forwardedHost || String(request.headers.get("host") || "").trim().toLowerCase();
   if (!host) return false;
   try {
-    return new URL(origin).host === host;
+    return new URL(origin).host.toLowerCase() === host;
   } catch {
     return false;
   }

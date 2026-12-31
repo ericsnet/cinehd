@@ -322,6 +322,22 @@ export function PlayerClient({
   }, [isEmbed, selectedSource, saveEmbedProgress]);
 
   useEffect(() => {
+    const flushProgress = () => {
+      if (isEmbed) saveEmbedProgress(true);
+      else saveNow(true);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flushProgress();
+    };
+    window.addEventListener("pagehide", flushProgress);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", flushProgress);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [isEmbed, saveEmbedProgress, saveNow]);
+
+  useEffect(() => {
     if (!isEmbed) return;
     embedTimeRef.current = 0;
     embedDurationRef.current = 0;

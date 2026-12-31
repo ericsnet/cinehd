@@ -100,30 +100,65 @@ const SYNC_KEYS = new Set(["watchlist", "progress", "source", "history"]);
 let applyingRemote = false;
 let hydrated = false;
 let syncTimer = 0;
+let flushInFlight = false;
+let retryDelay = 0;
 let pendingPatch: Record<string, unknown> = {};
 
-function flushServerSync(): void {
-  syncTimer = 0;
+function scheduleServerSyncFlush(ms: number): void {
   if (typeof window === "undefined") return;
+  if (syncTimer) window.clearTimeout(syncTimer);
+  syncTimer = window.setTimeout(flushServerSync, ms);
+}
+
+function flushServerSync(): void {
+  if (typeof window === "undefined") return;
+  if (syncTimer) {
+    window.clearTimeout(syncTimer);
+    syncTimer = 0;
+  }
+  if (flushInFlight) return;
   const patch = pendingPatch;
   pendingPatch = {};
   if (!Object.keys(patch).length) return;
+  flushInFlight = true;
+  const finish = (ok: boolean) => {
+    flushInFlight = false;
+    if (ok) {
+      retryDelay = 0;
+      if (Object.keys(pendingPatch).length) scheduleServerSyncFlush(250);
+      return;
+    }
+    pendingPatch = { ...patch, ...pendingPatch };
+    retryDelay = retryDelay ? Math.min(retryDelay * 2, 30_000) : 2_000;
+    scheduleServerSyncFlush(retryDelay);
+  };
   try {
-    void fetch(`${BASE}/api/user/state`, {
+    fetch(`${BASE}/api/user/state`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       credentials: "same-origin",
       body: JSON.stringify(patch),
       keepalive: true,
-    }).catch(() => {});
-  } catch {}
+    })
+      .then((response) => finish(response.ok))
+      .catch(() => finish(false));
+  } catch {
+    finish(false);
+  }
 }
 
 function scheduleServerSync(key: string, value: unknown): void {
   if (applyingRemote || typeof window === "undefined") return;
   pendingPatch[key] = value;
-  if (syncTimer) window.clearTimeout(syncTimer);
-  syncTimer = window.setTimeout(flushServerSync, 250);
+  if (retryDelay > 0) return;
+  scheduleServerSyncFlush(250);
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", () => flushServerSync());
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushServerSync();
+  });
 }
 
 function writeJSON(key: string, value: unknown): void {
