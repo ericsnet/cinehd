@@ -106,6 +106,68 @@ html.beta .pd-tab-panel .skeleton.h-28 {
   }
 }
 
+/* ------------------------- detail hero (landscape) ------------------------ */
+html.beta .pd-detail-banner {
+  display: flex;
+  flex-direction: column;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
+  background: #08080a !important;
+  overflow: hidden;
+}
+
+html.beta .pd-detail-banner > img {
+  position: relative !important;
+  inset: auto !important;
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 21 / 9;
+  max-height: 520px;
+  object-fit: cover;
+  opacity: 1 !important;
+}
+
+html.beta .pd-hero-bottom {
+  position: relative !important;
+  inset: auto !important;
+  padding: clamp(16px, 2vw, 26px) clamp(18px, 2.6vw, 34px) clamp(18px, 2.2vw, 28px) !important;
+  background: #08080a !important;
+}
+
+@media (max-width: 900px) {
+  html.beta .pd-detail-banner > img {
+    aspect-ratio: 16 / 9;
+  }
+}
+
+@media (max-width: 767px) {
+  html.beta .pd-detail-banner {
+    height: auto !important;
+  }
+
+  html.beta .pd-detail-banner > img {
+    aspect-ratio: 16 / 9;
+    max-height: none;
+  }
+
+  html.beta .pd-hero-bottom {
+    gap: 14px !important;
+    padding: 16px 16px 18px !important;
+  }
+
+  html.beta .pd-hero-title {
+    font-size: clamp(26px, 8vw, 38px);
+  }
+
+  html.beta .pd-watch {
+    height: 46px;
+    font-size: 15px;
+  }
+}
+
 /* ------------------------ desktop nav links glass ------------------------- */
 html.beta .b-nav[data-tight] .b-nav-in:before {
   opacity: 0;
