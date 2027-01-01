@@ -1,5 +1,10 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import type { Title } from "./types";
 import type { TrailerSource } from "./trailersShared";
+import { rewriteLivePlaylist } from "./live";
+
+const execFileAsync = promisify(execFile);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
@@ -178,4 +183,57 @@ export async function dailymotionManifest(id: string): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+const masterCache = new Map<string, { at: number; url: string; text: string }>();
+
+async function curlText(url: string): Promise<string> {
+  const args = [
+    "-sS",
+    "-L",
+    "--max-time",
+    "15",
+    "-A",
+    UA,
+    "-H",
+    "Accept: */*",
+    "-H",
+    "Referer: https://geo.dailymotion.com/",
+    "-H",
+    "Origin: https://geo.dailymotion.com",
+    "-H",
+    "Sec-Fetch-Dest: empty",
+    "-H",
+    "Sec-Fetch-Mode: cors",
+    "-H",
+    "Sec-Fetch-Site: cross-site",
+    url,
+  ];
+  const { stdout } = await execFileAsync("curl", args, { maxBuffer: 4 * 1024 * 1024 });
+  return String(stdout || "");
+}
+
+export async function dailymotionMasterPlaylist(
+  id: string,
+  basePath: string,
+  proxyPath = "/api/trailer/proxy",
+): Promise<string | null> {
+  const manifestUrl = await dailymotionManifest(id);
+  if (!manifestUrl) return null;
+  let cached = masterCache.get(id);
+  if (!cached || cached.url !== manifestUrl || Date.now() - cached.at > MANIFEST_TTL) {
+    try {
+      const text = await curlText(manifestUrl);
+      if (!text.includes("#EXTM3U")) return null;
+      if (masterCache.size >= 200) {
+        const oldest = masterCache.keys().next().value;
+        if (oldest !== undefined) masterCache.delete(oldest);
+      }
+      cached = { at: Date.now(), url: manifestUrl, text };
+      masterCache.set(id, cached);
+    } catch {
+      return null;
+    }
+  }
+  return rewriteLivePlaylist(cached.text, cached.url, basePath, proxyPath);
 }

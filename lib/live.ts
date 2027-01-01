@@ -586,7 +586,7 @@ export async function safeRemoteFetch(
   throw new Error("too-many-redirects");
 }
 
-function rewriteLivePlaylist(
+export function rewriteLivePlaylist(
   text: string,
   baseUrl: string,
   basePath: string,
