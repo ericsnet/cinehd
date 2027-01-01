@@ -86,8 +86,7 @@ export function CatalogClient({ kind }: { kind: CatalogKind }) {
   ];
 
   return (
-    <main className="page-wrap page-main">
-      <p className="kicker">{t("grid")}</p>
+    <main className="page-wrap page-main page-main-no-kicker">
       <h1 className="page-title">
         {heading}
         {selectedGenre ? ` · ${selectedGenre}` : ""}

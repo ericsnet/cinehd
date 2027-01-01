@@ -66,8 +66,7 @@ export function SearchPageClient() {
   const results = searchQuery.data?.results || [];
 
   return (
-    <main className="page-wrap page-main">
-      <p className="kicker">{t("search")}</p>
+    <main className="page-wrap page-main page-main-no-kicker">
       <h1 className="page-title">{t("search")}</h1>
       <form onSubmit={onSubmit} style={{ display: "flex", gap: 8, maxWidth: 640, marginBottom: 26 }}>
         <input
@@ -132,8 +131,7 @@ export function WatchlistClient() {
     .map((query) => query.data)
     .filter((item): item is Title => Boolean(item));
   return (
-    <main className="page-wrap page-main">
-      <p className="kicker">{t("myList")}</p>
+    <main className="page-wrap page-main page-main-no-kicker">
       <h1 className="page-title">{t("watchlistTitle")}</h1>
       {watchlist.ids.length === 0 ? (
         <div className="empty-state pd-empty">
@@ -195,8 +193,7 @@ export function ContinueClient() {
     })),
   });
   return (
-    <main className="page-wrap page-main">
-      <p className="kicker">{t("continue")}</p>
+    <main className="page-wrap page-main page-main-no-kicker">
       <h1 className="page-title">{t("continueTitle")}</h1>
       {entries.length === 0 ? (
         <div className="empty-state pd-empty">
@@ -283,8 +280,7 @@ export function DownloadsClient() {
   });
   const items = storedQuery.data || [];
   return (
-    <main className="page-wrap page-main">
-      <p className="kicker">Servidor</p>
+    <main className="page-wrap page-main page-main-no-kicker">
       <h1 className="page-title">{t("downloadsTitle")}</h1>
       <div className="hint-box" style={{ maxWidth: 760 }}>
         {t("downloadsHint")}
@@ -353,8 +349,7 @@ export function PersonaClient({ id }: { id: string }) {
   });
   const person = query.data;
   return (
-    <main className="page-wrap page-main">
-      <p className="kicker">{t("personTitle")}</p>
+    <main className="page-wrap page-main page-main-no-kicker">
       {query.isLoading ? (
         <div className="skeleton skeleton-line" style={{ width: 260, height: 42 }} />
       ) : !person ? (
@@ -406,8 +401,7 @@ export function GenreClient({ id }: { id: string }) {
     items[0]?.genres.find((genre) => String(genre.id) === String(id))?.name ||
     `${t("genre")} ${id}`;
   return (
-    <main className="page-wrap page-main">
-      <p className="kicker">{t("genrePage")}</p>
+    <main className="page-wrap page-main page-main-no-kicker">
       <h1 className="page-title">{name}</h1>
       {query.isLoading ? (
         <div className="grid-cards pd-stagger-children">

@@ -304,6 +304,10 @@ img {
   padding-top: 88px;
   padding-bottom: 80px;
 }
+/* Páginas sin etiqueta superior: conserva el mismo aire bajo la cabecera. */
+html.beta .page-main.page-main-no-kicker {
+  padding-top: 42px;
+}
 .site-footer {
   border-top: 1px solid var(--color-border);
   padding: 28px clamp(16px, 4vw, 48px) 42px;
