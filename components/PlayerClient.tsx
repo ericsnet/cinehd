@@ -252,13 +252,18 @@ export function PlayerClient({
   }, [selectedSource, isEmbed, party, getSavedEmbedProgress, stateReady]);
 
   const maybeSeekEmbed = useCallback(() => {
+    // Si el iframe ya cambió de episodio pero la URL todavía no se ha
+    // actualizado, no aplicar el tiempo guardado del episodio anterior.
+    if (type === "tv" && (embedSeasonRef.current !== season || embedEpisodeRef.current !== episode)) {
+      return;
+    }
     const pending = pendingSeekRef.current;
     const saved = getSavedEmbedProgress();
     const target = pending != null ? pending : saved?.time ?? 0;
     if (!Number.isFinite(target) || target <= 5) return;
     pendingSeekRef.current = target;
     sendEmbedSeek(target);
-  }, [getSavedEmbedProgress, sendEmbedSeek]);
+  }, [getSavedEmbedProgress, sendEmbedSeek, type, season, episode]);
 
   const currentEpisode = episodesQuery.data?.episodes.find(
     (item) => item.episodeNumber === episode,
@@ -586,6 +591,19 @@ export function PlayerClient({
         setCurrentTime(0);
         setDuration(0);
         setNextCountdown(null);
+        if (title) {
+          // El episodio nuevo pasa a ser el actual con tiempo 0 de inmediato.
+          saveProgress({
+            titleSlug: title.slug,
+            type: "tv",
+            titleName: title.title,
+            season: nextSeason,
+            episode: nextEpisodeNumber,
+            time: 0,
+            duration: 0,
+            updatedAt: Date.now(),
+          });
+        }
         const currentParams = new URLSearchParams(window.location.search);
         if (
           Number(currentParams.get("s") || 1) !== nextSeason ||
@@ -597,6 +615,12 @@ export function PlayerClient({
           router.replace(`/ver/${type}/${slug}?${params.toString()}`);
         }
         // No usar el tiempo/duración de este mensaje: puede ser del episodio anterior.
+        return;
+      }
+
+      // Mientras la URL no refleje el episodio real del iframe, ignorar
+      // mensajes: evita guardar o buscar tiempos del episodio anterior.
+      if (type === "tv" && (embedSeasonRef.current !== season || embedEpisodeRef.current !== episode)) {
         return;
       }
 
