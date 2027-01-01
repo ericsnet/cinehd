@@ -5,7 +5,7 @@
   --pd-exit: 220ms;
   --pd-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --pd-ease-in: cubic-bezier(0.4, 0, 1, 1);
-  --pd-card-w: clamp(185px, 14.5vw, 420px);
+  --pd-card-w: clamp(168px, 13vw, 380px);
 }
 
 /* ------------------------------ full-width layout ------------------------- */
@@ -26,14 +26,14 @@ html.beta .pd-row-track {
   padding-inline: clamp(16px, 3vw, 48px);
 }
 html.beta .pd-row-track {
-  gap: clamp(12px, 1vw, 20px);
+  gap: clamp(18px, 1.5vw, 30px);
 }
 html.beta .pd-card-slot {
   width: var(--pd-card-w);
 }
 html.beta .grid-cards {
   grid-template-columns: repeat(auto-fill, minmax(var(--pd-card-w), 1fr));
-  gap: clamp(12px, 1.1vw, 20px);
+  gap: clamp(18px, 1.5vw, 30px);
 }
 
 @media (min-width: 768px) {

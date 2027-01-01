@@ -118,6 +118,7 @@ export function canMovieRight(
   if (!cleanSlug) return false;
   if (action === "download") {
     return (
+      hasNoAds(user) ||
       hasMovieFeature(user, "movie_download_unlimited") ||
       hasMovieFeature(user, "movie_download_store_unlimited") ||
       hasMovieFeature(user, `movie_download:${cleanSlug}`)

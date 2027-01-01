@@ -19,7 +19,8 @@ export async function GET(
     return NextResponse.json({ error: "notfound" }, { status: 404 });
   }
   const wantsDownload = new URL(request.url).searchParams.get("download") === "1";
-  if (!canAccessStoredMovie(user, slug) && !(wantsDownload && canMovieRight(user, slug, "download"))) {
+  const titleSlug = meta.slug || slug;
+  if (!canAccessStoredMovie(user, titleSlug) && !(wantsDownload && canMovieRight(user, titleSlug, "download"))) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
   const stat = fs.statSync(file);
@@ -53,8 +54,9 @@ export async function GET(
     "Content-Length": String(stat.size),
     "Cache-Control": "private, no-store",
   };
-  if (new URL(request.url).searchParams.get("download") === "1") {
-    headers["Content-Disposition"] = `attachment; filename*=UTF-8''${encodeURIComponent(`${meta.title}.mp4`)}`;
+  if (wantsDownload) {
+    const episodeLabel = meta.season && meta.episode ? ` - T${meta.season} E${meta.episode}` : "";
+    headers["Content-Disposition"] = `attachment; filename*=UTF-8''${encodeURIComponent(`${meta.title}${episodeLabel}.mp4`)}`;
   }
   return new Response(Readable.toWeb(stream) as ReadableStream, {
     status: 200,

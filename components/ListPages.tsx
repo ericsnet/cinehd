@@ -256,12 +256,15 @@ export function ContinueClient() {
 }
 
 interface StoredItem {
+  id?: string;
   slug: string;
   title: string;
   year: number;
   size: number;
   subtitles: string | null;
   canAccess: boolean;
+  season?: number;
+  episode?: number;
 }
 
 export function DownloadsClient() {
@@ -297,9 +300,12 @@ export function DownloadsClient() {
         ) : (
           <div className="list-table pd-stagger-children">
             {items.map((item) => (
-              <article className="list-row" key={item.slug}>
+              <article className="list-row" key={item.id || item.slug}>
                 <div className="list-row-main">
-                  <strong>{item.title}</strong>
+                  <strong>
+                    {item.title}
+                    {item.season && item.episode ? ` · T${item.season} E${item.episode}` : ""}
+                  </strong>
                   <p className="mono" style={{ marginTop: 4 }}>
                     {item.year} · {(item.size / (1024 * 1024)).toFixed(1)} MB ·{" "}
                     {item.subtitles ? "Subtítulos VTT" : "Sin subtítulos"}
@@ -308,7 +314,7 @@ export function DownloadsClient() {
                 {item.canAccess ? (
                   <a
                     className="btn btn-small btn-primary"
-                    href={apiUrl(`/api/movies/stored/${encodeURIComponent(item.slug)}/file`)}
+                    href={apiUrl(`/api/movies/stored/${encodeURIComponent(item.id || item.slug)}/file`)}
                   >
                     <Icon name="play" size={14} />
                     {t("play")}

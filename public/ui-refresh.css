@@ -312,3 +312,144 @@ html.beta .pd-select-option.is-selected svg {
     animation-duration: 1ms !important;
   }
 }
+
+/* ------------------------------ ficha: descargas --------------------------- */
+html.beta .pd-downloads {
+  margin: 0 0 16px;
+  padding: 16px 18px;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: #0e0e11;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+html.beta .pd-downloads-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+html.beta .pd-downloads-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display, "Outfit Variable", system-ui, sans-serif);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+
+html.beta .pd-downloads-count {
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+html.beta .pd-downloads-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+html.beta .pd-download-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+html.beta .pd-download-row.is-error {
+  border-color: rgba(255, 90, 60, 0.35);
+}
+
+html.beta .pd-download-row.is-done {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+html.beta .pd-download-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+html.beta .pd-download-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13.5px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+html.beta .pd-download-top strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+html.beta .pd-download-top span {
+  flex: none;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+html.beta .pd-download-row.is-error .pd-download-top span {
+  color: #ff8d72;
+}
+
+html.beta .pd-download-bar {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+html.beta .pd-download-bar i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: #fff;
+  transform-origin: left center;
+  transition: transform 0.5s linear;
+}
+
+html.beta .pd-download-row.is-done .pd-download-bar i {
+  background: #c8ff4d;
+}
+
+html.beta .pd-download-row.is-error .pd-download-bar i {
+  background: #ff5a3c;
+}
+
+html.beta .pd-download-msg {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.42);
+}
+
+@media (max-width: 640px) {
+  html.beta .pd-download-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+}

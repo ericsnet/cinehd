@@ -48,7 +48,10 @@ const STORED_DIR = path.join(DATA_DIR, "stored");
 const TMP_DIR = path.join(STORED_DIR, ".tmp");
 const MIN_FREE_BYTES = 1024 * 1024 * 1024;
 
+type VideoSource = { kind: "hls"; url: string; provider: string };
+
 export interface StoredMovie {
+  id?: string;
   slug: string;
   tmdbId: number;
   type: string;
@@ -63,6 +66,9 @@ export interface StoredMovie {
   size: number;
   subtitles: string | null;
   source: string;
+  season?: number;
+  episode?: number;
+  episodeName?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -85,17 +91,36 @@ export interface StorageJob {
   progress: number;
   message: string;
   error: string;
+  season?: number;
+  episode?: number;
+  episodeName?: string;
   createdAt: number;
   updatedAt: number;
   finishedAt?: number;
 }
 
+interface JobContext {
+  title: Title;
+  sourceOverride?: VideoSource;
+  season?: number;
+  episode?: number;
+  episodeName?: string;
+}
+
 interface JobGlobal {
   __proxyhdStorageJobs?: Map<string, StorageJob>;
+  __proxyhdStorageQueue?: string[];
+  __proxyhdStorageActive?: string | null;
+  __proxyhdStorageContexts?: Map<string, JobContext>;
 }
 const jobGlobal = globalThis as JobGlobal;
 if (!jobGlobal.__proxyhdStorageJobs) jobGlobal.__proxyhdStorageJobs = new Map();
+if (!jobGlobal.__proxyhdStorageQueue) jobGlobal.__proxyhdStorageQueue = [];
+if (!jobGlobal.__proxyhdStorageContexts) jobGlobal.__proxyhdStorageContexts = new Map();
+if (jobGlobal.__proxyhdStorageActive === undefined) jobGlobal.__proxyhdStorageActive = null;
 const jobs = jobGlobal.__proxyhdStorageJobs;
+const jobQueue = jobGlobal.__proxyhdStorageQueue;
+const jobContexts = jobGlobal.__proxyhdStorageContexts;
 const MAX_STORAGE_JOBS = 200;
 function trimJobs() {
   while (jobs.size > MAX_STORAGE_JOBS) {
@@ -136,6 +161,12 @@ function safeSlug(slug: string): string {
     .slice(0, 160);
 }
 
+export function storageKey(slug: string, season?: number, episode?: number): string {
+  const base = safeSlug(slug);
+  if (season && episode) return `${base}-s${season}e${episode}`;
+  return base;
+}
+
 export function storedVideoPath(slug: string): string {
   return path.join(STORED_DIR, `${safeSlug(slug)}.mp4`);
 }
@@ -156,7 +187,7 @@ export function getStoredMovie(slug: string): StoredMovie | null {
     if (!fs.existsSync(metaFile) || !fs.existsSync(storedVideoPath(clean))) return null;
     const parsed = JSON.parse(fs.readFileSync(metaFile, "utf8")) as StoredMovie;
     const stat = fs.statSync(storedVideoPath(clean));
-    return { ...parsed, size: stat.size };
+    return { ...parsed, id: clean, size: stat.size };
   } catch {
     return null;
   }
@@ -207,11 +238,13 @@ function diskFreeBytes(dir: string): number {
   }
 }
 
-type VideoSource = { kind: "hls"; url: string; provider: string };
-
-async function findBeamcubeSource(title: Title): Promise<VideoSource | null> {
+async function findBeamcubeSource(
+  title: Title,
+  season?: number,
+  episode?: number,
+): Promise<VideoSource | null> {
   try {
-    const source = await beamcubePlaySource(title);
+    const source = await beamcubePlaySource(title, season, episode);
     if (!source) return null;
     if (source.type === "hls" || /\.m3u8(?:$|\?)/i.test(source.url)) {
       return { kind: "hls", url: source.url, provider: "Beamcube" };
@@ -222,8 +255,12 @@ async function findBeamcubeSource(title: Title): Promise<VideoSource | null> {
   }
 }
 
-async function findVideoSource(title: Title): Promise<VideoSource | null> {
-  return findBeamcubeSource(title);
+async function findVideoSource(
+  title: Title,
+  season?: number,
+  episode?: number,
+): Promise<VideoSource | null> {
+  return findBeamcubeSource(title, season, episode);
 }
 
 function fetchHlsHeaders(): Record<string, string> {
@@ -289,6 +326,7 @@ async function downloadHlsToLocal(
   slug: string,
   masterUrl: string,
   update: (patch: Partial<StorageJob>) => void,
+  label = "",
 ): Promise<string> {
   const dir = path.join(TMP_DIR, `${slug}-hls`);
   fs.rmSync(dir, { recursive: true, force: true });
@@ -319,6 +357,7 @@ async function downloadHlsToLocal(
     initName = "init.mp4";
     fs.writeFileSync(path.join(dir, initName), buffer, { mode: 0o600 });
   }
+  const segmentExt = initName ? "mp4" : "ts";
   let downloaded = 0;
   let bytes = 0;
   let cursor = 0;
@@ -336,15 +375,15 @@ async function downloadHlsToLocal(
       if (buffer.length > MAX_HLS_SEGMENT_BYTES) throw new Error("hls_segment_too_large");
       bytes += buffer.length;
       if (bytes > MAX_HLS_TOTAL_BYTES) throw new Error("hls_total_too_large");
-      fs.writeFileSync(path.join(dir, `seg-${String(index + 1).padStart(5, "0")}.mp4`), buffer, {
+      fs.writeFileSync(path.join(dir, `seg-${String(index + 1).padStart(5, "0")}.${segmentExt}`), buffer, {
         mode: 0o600,
       });
       downloaded += 1;
       update({
         status: "downloading",
         bytes,
-        progress: Math.min(80, Math.round((downloaded / total) * 80)),
-        message: `Descargando película… ${Math.round((downloaded / total) * 100)}%`,
+        progress: Math.min(85, Math.round((downloaded / total) * 85)),
+        message: `Descargando${label ? ` ${label}` : ""}… ${Math.round((downloaded / total) * 100)}%`,
       });
     }
   };
@@ -360,7 +399,7 @@ async function downloadHlsToLocal(
   if (initName) playlistLines.push(`#EXT-X-MAP:URI="${initName}"`);
   media.segments.forEach((segment, index) => {
     playlistLines.push(`#EXTINF:${segment.duration.toFixed(3)},`);
-    playlistLines.push(`seg-${String(index + 1).padStart(5, "0")}.mp4`);
+    playlistLines.push(`seg-${String(index + 1).padStart(5, "0")}.${segmentExt}`);
   });
   playlistLines.push("#EXT-X-ENDLIST");
   const localPlaylist = path.join(dir, "index.m3u8");
@@ -368,28 +407,8 @@ async function downloadHlsToLocal(
   return localPlaylist;
 }
 
-function runFfmpeg(input: string, output: string): Promise<void> {
+function runFfmpegArgs(args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
-    const args = [
-      "-y",
-      "-i",
-      input,
-      "-c:v",
-      "libx264",
-      "-preset",
-      "medium",
-      "-crf",
-      "30",
-      "-vf",
-      "scale=-2:720",
-      "-c:a",
-      "aac",
-      "-b:a",
-      "96k",
-      "-movflags",
-      "+faststart",
-      output,
-    ];
     const child = spawn("nice", ["-n", "10", "ffmpeg", ...args], {
       stdio: ["ignore", "ignore", "pipe"],
     });
@@ -405,14 +424,70 @@ function runFfmpeg(input: string, output: string): Promise<void> {
   });
 }
 
+function runFfmpegCopy(input: string, output: string): Promise<void> {
+  return runFfmpegArgs([
+    "-y",
+    "-allowed_extensions",
+    "ALL",
+    "-i",
+    input,
+    "-c",
+    "copy",
+    "-bsf:a",
+    "aac_adtstoasc",
+    "-movflags",
+    "+faststart",
+    output,
+  ]);
+}
+
+function runFfmpegCopyPlain(input: string, output: string): Promise<void> {
+  return runFfmpegArgs([
+    "-y",
+    "-allowed_extensions",
+    "ALL",
+    "-i",
+    input,
+    "-c",
+    "copy",
+    "-movflags",
+    "+faststart",
+    output,
+  ]);
+}
+
+function runFfmpeg(input: string, output: string): Promise<void> {
+  return runFfmpegArgs([
+    "-y",
+    "-i",
+    input,
+    "-c:v",
+    "libx264",
+    "-preset",
+    "veryfast",
+    "-crf",
+    "30",
+    "-vf",
+    "scale=-2:720",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "96k",
+    "-movflags",
+    "+faststart",
+    output,
+  ]);
+}
+
 async function runStorageJob(
   job: StorageJob,
   title: Title,
   source: VideoSource,
 ): Promise<void> {
   ensureDirs();
-  const slug = job.slug;
-  const outFile = path.join(TMP_DIR, `${slug}.mp4`);
+  const key = job.id;
+  const label = job.season && job.episode ? `T${job.season} E${job.episode}` : "";
+  const outFile = path.join(TMP_DIR, `${key}.mp4`);
   const update = (patch: Partial<StorageJob>) => {
     Object.assign(job, patch, { updatedAt: Date.now() });
   };
@@ -421,11 +496,15 @@ async function runStorageJob(
       update({ status: "paused", error: "disk_full", message: "Disco casi lleno: guardado en pausa." });
       return;
     }
-    update({ status: "downloading", message: "Descargando película…" });
+    update({
+      status: "downloading",
+      progress: 0,
+      message: `Descargando${label ? ` ${label}` : ""}…`,
+    });
     let inputFile = "";
     let bytes = 0;
     try {
-      inputFile = await downloadHlsToLocal(slug, source.url, update);
+      inputFile = await downloadHlsToLocal(key, source.url, update, label);
       bytes = job.bytes;
     } catch (error) {
       if (String((error as Error).message) === "disk_full") {
@@ -437,11 +516,20 @@ async function runStorageJob(
     update({
       status: "processing",
       bytes,
-      progress: 82,
-      message: "Comprimiendo y preparando MP4…",
+      progress: 90,
+      message: "Empaquetando MP4…",
     });
-    await runFfmpeg(inputFile, outFile);
-    const target = storedVideoPath(slug);
+    try {
+      await runFfmpegCopy(inputFile, outFile);
+    } catch {
+      try {
+        await runFfmpegCopyPlain(inputFile, outFile);
+      } catch {
+        update({ progress: 92, message: "Comprimiendo y preparando MP4…" });
+        await runFfmpeg(inputFile, outFile);
+      }
+    }
+    const target = storedVideoPath(key);
     try {
       fs.renameSync(outFile, target);
     } catch {
@@ -451,7 +539,7 @@ async function runStorageJob(
     const subtitles: string | null = null;
     const stat = fs.statSync(target);
     const stored: StoredMovie = {
-      slug,
+      slug: title.slug,
       tmdbId: title.tmdbId,
       type: title.type,
       title: title.title,
@@ -469,16 +557,19 @@ async function runStorageJob(
       size: stat.size,
       subtitles,
       source: source.provider,
+      season: job.season,
+      episode: job.episode,
+      episodeName: job.episodeName,
       createdAt: Date.now(),
       updatedAt: Date.now(),
     };
-    fs.writeFileSync(storedMetaPath(slug), JSON.stringify(stored, null, 2), { mode: 0o600 });
+    fs.writeFileSync(storedMetaPath(key), JSON.stringify(stored, null, 2), { mode: 0o600 });
     update({
       status: "done",
       bytes: stat.size,
       total: stat.size,
       progress: 100,
-      message: "Película guardada en el servidor.",
+      message: "Listo para descargar.",
       error: "",
       finishedAt: Date.now(),
     });
@@ -490,7 +581,7 @@ async function runStorageJob(
       message:
         message === "disk_full"
           ? "Disco casi lleno: guardado en pausa."
-          : "No se pudo guardar la película.",
+          : "No se pudo preparar la descarga.",
     });
   } finally {
     // No dejar nunca restos de descargas ni temporales en disco.
@@ -498,65 +589,128 @@ async function runStorageJob(
       fs.rmSync(outFile, { force: true });
     } catch {}
     try {
-      fs.rmSync(path.join(TMP_DIR, `${slug}-hls`), { recursive: true, force: true });
+      fs.rmSync(path.join(TMP_DIR, `${key}-hls`), { recursive: true, force: true });
     } catch {}
+  }
+}
+
+export interface StartStorageOptions {
+  sourceOverride?: VideoSource;
+  season?: number;
+  episode?: number;
+  episodeName?: string;
+}
+
+function pumpStorageQueue(): void {
+  if (jobGlobal.__proxyhdStorageActive) return;
+  while (jobQueue.length) {
+    const key = jobQueue.shift() as string;
+    const job = jobs.get(key);
+    const context = jobContexts.get(key);
+    if (!job || !context || job.status !== "queued") {
+      jobContexts.delete(key);
+      continue;
+    }
+    jobGlobal.__proxyhdStorageActive = key;
+    void (async () => {
+      try {
+        const source =
+          context.sourceOverride ||
+          (await findVideoSource(context.title, context.season, context.episode));
+        if (!source) {
+          Object.assign(job, {
+            status: "error",
+            error: "no_direct_source",
+            message:
+              context.season && context.episode
+                ? "No hay una fuente descargable para este episodio."
+                : "No hay una fuente descargable para esta película.",
+            updatedAt: Date.now(),
+          });
+          return;
+        }
+        await runStorageJob(job, context.title, source);
+      } catch (error) {
+        Object.assign(job, {
+          status: "error",
+          error: error instanceof Error ? error.message : "storage_failed",
+          message: "No se pudo preparar la descarga.",
+          updatedAt: Date.now(),
+        });
+      } finally {
+        jobContexts.delete(key);
+        jobGlobal.__proxyhdStorageActive = null;
+        pumpStorageQueue();
+      }
+    })();
+    return;
   }
 }
 
 export async function startStorageJob(
   title: Title,
-  sourceOverride?: VideoSource,
+  optionsOrSource: StartStorageOptions | VideoSource = {},
 ): Promise<StorageJob> {
   cleanupStaleTmp();
-  const slug = safeSlug(title.slug);
-  if (getStoredMovie(slug)) {
-    const stored = getStoredMovie(slug) as StoredMovie;
+  const options: StartStorageOptions =
+    "kind" in optionsOrSource ? { sourceOverride: optionsOrSource } : optionsOrSource;
+  const season = title.type === "tv" ? Math.max(1, Number(options.season) || 1) : undefined;
+  const episode = title.type === "tv" ? Math.max(1, Number(options.episode) || 1) : undefined;
+  const key = storageKey(title.slug, season, episode);
+  const stored = getStoredMovie(key);
+  if (stored) {
     const done: StorageJob = {
-      id: slug,
-      slug,
+      id: key,
+      slug: title.slug,
       title: title.title,
       status: "done",
       bytes: stored.size,
       total: stored.size,
       progress: 100,
-      message: "Película ya guardada en el servidor.",
+      message: "Listo para descargar.",
       error: "",
+      season,
+      episode,
+      episodeName: options.episodeName || stored.episodeName,
       createdAt: stored.createdAt,
       updatedAt: Date.now(),
       finishedAt: Date.now(),
     };
     trimJobs();
-    jobs.set(slug, done);
+    jobs.set(key, done);
     return done;
   }
-  const active = jobs.get(slug);
+  const active = jobs.get(key);
   if (active && ["queued", "downloading", "processing"].includes(active.status)) {
     return active;
   }
   const job: StorageJob = {
-    id: slug,
-    slug,
+    id: key,
+    slug: title.slug,
     title: title.title,
     status: "queued",
     bytes: 0,
     total: 0,
     progress: 0,
-    message: "En cola…",
+    message: season && episode ? `En cola · T${season} E${episode}…` : "En cola…",
     error: "",
+    season,
+    episode,
+    episodeName: options.episodeName,
     createdAt: Date.now(),
     updatedAt: Date.now(),
   };
   trimJobs();
-  jobs.set(slug, job);
-  const source = sourceOverride || (await findVideoSource(title));
-  if (!source) {
-    job.status = "error";
-    job.error = "no_direct_source";
-    job.message = "No hay una fuente descargable para esta película.";
-    job.updatedAt = Date.now();
-    return job;
-  }
-  void runStorageJob(job, title, source);
+  jobs.set(key, job);
+  jobContexts.set(key, {
+    title,
+    sourceOverride: options.sourceOverride,
+    season,
+    episode,
+    episodeName: options.episodeName,
+  });
+  jobQueue.push(key);
+  pumpStorageQueue();
   return job;
 }
 

@@ -15,17 +15,14 @@ import { RatingStar } from "./RatingStar";
 import { AsciiDust } from "./AsciiDust";
 import { TransitionLink } from "./TransitionLink";
 import { preloadImage } from "@/lib/motion";
+import { trailerEmbedUrl, type TrailerSource } from "@/lib/trailersShared";
 
 interface HeroScene {
   key: string;
   hero: TitleSummary;
-  trailerKey: string;
+  trailer: TrailerSource | null;
   muted: boolean;
   trailerVisible: boolean;
-}
-
-function heroTrailerSrc(trailerKey: string, muted: boolean) {
-  return `https://www.youtube.com/embed/${encodeURIComponent(trailerKey)}?autoplay=1&mute=${muted ? 1 : 0}&controls=0&loop=1&playlist=${encodeURIComponent(trailerKey)}&playsinline=1&modestbranding=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(typeof window !== "undefined" ? window.location.origin : "")}`;
 }
 
 function HeroLayer({
@@ -40,11 +37,12 @@ function HeroLayer({
   const hero = scene.hero;
   const seed = `${hero.type}-${hero.id}`;
   if (phase === "trailer" || phase === "out-trailer") {
-    if (!scene.trailerKey) return null;
+    if (!scene.trailer) return null;
     return (
       <div className={`pd-hero-layer ${phase === "trailer" ? "is-trailer" : "is-out-trailer"}`}>
         <iframe
-          src={heroTrailerSrc(scene.trailerKey, scene.muted)}
+          key={`${scene.trailer.provider}-${scene.trailer.id}`}
+          src={trailerEmbedUrl(scene.trailer, { mode: "background", muted: scene.muted })}
           title={`Tráiler de ${hero.title}`}
           allow="autoplay; encrypted-media; picture-in-picture"
           allowFullScreen
@@ -98,9 +96,34 @@ export function HomeClient() {
   const outTimerRef = useRef<number>(0);
   const hero = heroes.length ? heroes[slideIndex % heroes.length] : null;
   const sceneKey = hero ? `${hero.type}-${hero.id}` : "";
-  const trailerKeys = hero?.trailerKeys?.length ? hero.trailerKeys : hero?.trailerKey ? [hero.trailerKey] : [];
-  const trailerKey = trailerKeys[trailerIndex % Math.max(1, trailerKeys.length)] || "";
-  const trailerVisible = showTrailer && trailerHeroKey === sceneKey && Boolean(trailerKey);
+  const heroSlug = hero?.slug || "";
+  const trailerQuery = useQuery<{ trailers: TrailerSource[] }>({
+    queryKey: ["trailer", heroSlug],
+    queryFn: async () => {
+      const response = await fetch(apiUrl(`/api/trailer/${encodeURIComponent(heroSlug)}`), {
+        cache: "no-store",
+      });
+      if (!response.ok) return { trailers: [] };
+      return (await response.json()) as { trailers: TrailerSource[] };
+    },
+    enabled: Boolean(heroSlug),
+    staleTime: 10 * 60 * 1000,
+  });
+  const trailerList = useMemo<TrailerSource[]>(() => {
+    if (!hero) return [];
+    if (trailerQuery.data) {
+      if (trailerQuery.data.trailers.length) return trailerQuery.data.trailers;
+      const keys = hero.trailerKeys?.length
+        ? hero.trailerKeys
+        : hero.trailerKey
+          ? [hero.trailerKey]
+          : [];
+      return keys.map((id) => ({ provider: "youtube" as const, id }));
+    }
+    return [];
+  }, [hero, trailerQuery.data]);
+  const trailer = trailerList[trailerIndex % Math.max(1, trailerList.length)] || null;
+  const trailerVisible = showTrailer && trailerHeroKey === sceneKey && Boolean(trailer);
 
   useEffect(() => {
     if (!heroes.length) return;
@@ -110,18 +133,18 @@ export function HomeClient() {
   useEffect(() => {
     setTrailerIndex(0);
     setFullTrailer(false);
-  }, [hero?.trailerKey, slideIndex]);
+  }, [hero?.slug, slideIndex]);
 
   useEffect(() => {
     setShowTrailer(false);
     setTrailerHeroKey("");
-    if (!trailerKey) return;
+    if (!trailer) return;
     const timer = window.setTimeout(() => {
       setTrailerHeroKey(sceneKey);
       setShowTrailer(true);
     }, 2500);
     return () => window.clearTimeout(timer);
-  }, [trailerKey, slideIndex, sceneKey]);
+  }, [trailer?.provider, trailer?.id, slideIndex, sceneKey]);
 
   useEffect(() => {
     if (!heroes.length) return;
@@ -132,7 +155,7 @@ export function HomeClient() {
   }, [heroes, slideIndex]);
 
   const liveScene: HeroScene | null = hero
-    ? { key: sceneKey, hero, trailerKey, muted, trailerVisible }
+    ? { key: sceneKey, hero, trailer, muted, trailerVisible }
     : null;
 
   useEffect(() => {
@@ -153,7 +176,7 @@ export function HomeClient() {
       try {
         const data = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
         if (data && (data.event === "onError" || data.event === "error")) {
-          setTrailerIndex((index) => (index + 1) % Math.max(1, trailerKeys.length));
+          setTrailerIndex((index) => (index + 1) % Math.max(1, trailerList.length));
         }
         if (data && data.event === "onStateChange" && Number(data.info) === 0) {
           setSlideIndex((index) => (index + 1) % Math.max(1, heroes.length));
@@ -162,7 +185,7 @@ export function HomeClient() {
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [trailerKeys.length]);
+  }, [trailerList.length]);
 
   useEffect(() => {
     if (!heroes.length || paused || fullTrailer) return;
@@ -225,7 +248,7 @@ export function HomeClient() {
               />
             ) : null}
             {outgoingScene ? (
-              outgoingScene.trailerVisible && outgoingScene.trailerKey ? (
+              outgoingScene.trailerVisible && outgoingScene.trailer ? (
                 <HeroLayer
                   key={`out-trailer-${outgoingScene.key}`}
                   scene={outgoingScene}
@@ -239,10 +262,10 @@ export function HomeClient() {
                 />
               )
             ) : null}
-            {hero && trailerVisible ? (
+            {hero && trailerVisible && trailer ? (
               <HeroLayer
-                key={`trailer-${sceneKey}-${trailerKey}`}
-                scene={{ ...liveScene!, trailerKey, muted, trailerVisible: true }}
+                key={`trailer-${sceneKey}-${trailer.provider}-${trailer.id}`}
+                scene={{ ...liveScene!, trailer, muted, trailerVisible: true }}
                 phase="trailer"
               />
             ) : null}

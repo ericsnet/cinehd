@@ -73,11 +73,15 @@ export async function beamcubeHasDirectSource(
   return ok;
 }
 
-export async function beamcubeSources(title: Title): Promise<BeamcubeStream[]> {
+export async function beamcubeSources(
+  title: Title,
+  season?: number,
+  episode?: number,
+): Promise<BeamcubeStream[]> {
   const params = new URLSearchParams({ id: beamcubeId(title) });
   if (title.type === "tv") {
-    params.set("s", "1");
-    params.set("e", "1");
+    params.set("s", String(Math.max(1, Number(season) || 1)));
+    params.set("e", String(Math.max(1, Number(episode) || 1)));
   }
   const response = await fetch(`https://embed.beamcube.top/api/play?${params.toString()}`, {
     headers: {
@@ -109,8 +113,12 @@ export async function beamcubeSources(title: Title): Promise<BeamcubeStream[]> {
     .sort((a, b) => b.height - a.height);
 }
 
-export async function beamcubePlaySource(title: Title): Promise<BeamcubeStream | null> {
-  const sources = await beamcubeSources(title);
+export async function beamcubePlaySource(
+  title: Title,
+  season?: number,
+  episode?: number,
+): Promise<BeamcubeStream | null> {
+  const sources = await beamcubeSources(title, season, episode);
   return sources[0] || null;
 }
 

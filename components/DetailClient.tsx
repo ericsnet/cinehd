@@ -23,6 +23,7 @@ import {
   useWatchlist,
 } from "@/lib/client";
 import { translate } from "@/lib/i18n";
+import { trailerEmbedUrl, type TrailerSource } from "@/lib/trailersShared";
 import { Icon } from "./Icon";
 import { RatingStar } from "./RatingStar";
 import { Select } from "./Select";
@@ -34,6 +35,32 @@ import { usePresence } from "./usePresence";
 const POSTER_WIDTHS = [240, 400, 600, 800, 1200];
 const BACKDROP_WIDTHS = [600, 800, 1200];
 const PROFILE_WIDTHS = [120, 240];
+
+interface DownloadItem {
+  id: string;
+  slug: string;
+  title: string;
+  status: string;
+  progress: number;
+  message: string;
+  error: string;
+  bytes: number;
+  total: number;
+  season?: number;
+  episode?: number;
+  episodeName?: string;
+  url?: string;
+  updatedAt: number;
+}
+
+function triggerBrowserDownload(url: string): void {
+  const link = document.createElement("a");
+  link.href = url;
+  link.rel = "noopener";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
 
 export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: string }) {
   const router = useRouter();
@@ -50,8 +77,8 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
   const seasonTouchedRef = useRef(false);
   const [progressReady, setProgressReady] = useState(false);
   const [selectedSource, setSelectedSource] = useState("");
-  const [movieBusy, setMovieBusy] = useState("");
-  const [storeMessage, setStoreMessage] = useState("");
+  const [downloadPending, setDownloadPending] = useState("");
+  const downloadStatusRef = useRef<Record<string, string>>({});
   const [tab, setTab] = useState<"episodes" | "more" | "cast">("episodes");
   const [episodeSearch, setEpisodeSearch] = useState("");
   const [episodeSort, setEpisodeSort] = useState<"oldest" | "newest">("oldest");
@@ -113,6 +140,57 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
     },
     enabled: Boolean(title && title.type === "tv" && seasons.length > 0),
   });
+
+  const downloadsQuery = useQuery<{ items: DownloadItem[] }>({
+    queryKey: ["downloads", slug],
+    queryFn: async () => {
+      const response = await fetch(
+        apiUrl(`/api/movies/downloads?slug=${encodeURIComponent(slug)}`),
+        { cache: "no-store", credentials: "same-origin" },
+      );
+      if (!response.ok) return { items: [] };
+      return (await response.json()) as { items: DownloadItem[] };
+    },
+    enabled: Boolean(title && accessQuery.data?.canDownload),
+    staleTime: 0,
+    refetchInterval: (query) => {
+      const items = query.state.data?.items || [];
+      return items.some((item) => ["queued", "downloading", "processing"].includes(item.status))
+        ? 1200
+        : false;
+    },
+  });
+
+  const trailerQuery = useQuery<{ trailers: TrailerSource[] }>({
+    queryKey: ["trailer", slug],
+    queryFn: async () => {
+      const response = await fetch(apiUrl(`/api/trailer/${encodeURIComponent(slug)}`), {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      if (!response.ok) return { trailers: [] };
+      return (await response.json()) as { trailers: TrailerSource[] };
+    },
+    enabled: Boolean(title),
+    staleTime: 10 * 60 * 1000,
+  });
+
+  const downloadItems = downloadsQuery.data?.items || [];
+  const activeDownloads = downloadItems.filter((item) =>
+    ["queued", "downloading", "processing"].includes(item.status),
+  ).length;
+
+  useEffect(() => {
+    const items = downloadsQuery.data?.items || [];
+    for (const item of items) {
+      const previous = downloadStatusRef.current[item.id];
+      const wasActive = previous === "queued" || previous === "downloading" || previous === "processing";
+      if (item.status === "done" && item.url && wasActive) {
+        triggerBrowserDownload(item.url);
+      }
+      downloadStatusRef.current[item.id] = item.status;
+    }
+  }, [downloadsQuery.data]);
 
   useEffect(() => {
     seasonTouchedRef.current = false;
@@ -288,166 +366,124 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
     router.push(playUrl(sourceKey));
   };
 
+  const youtubeFallback: TrailerSource[] = title.trailerKeys?.length
+    ? title.trailerKeys.map((id) => ({ provider: "youtube" as const, id }))
+    : title.trailerKey
+      ? [{ provider: "youtube" as const, id: title.trailerKey }]
+      : [];
+  const trailerList: TrailerSource[] = trailerQuery.data?.trailers?.length
+    ? trailerQuery.data.trailers
+    : youtubeFallback;
+  const bestTrailer = trailerList[0] || null;
+
   const markWatched = () => {
     removeProgress(title.slug);
     setToast(t("watched"));
   };
 
-  const movieAction = async (action: "download" | "store") => {
-    if (movieBusy) return;
-    setMovieBusy(action);
-    setStoreMessage("");
+  const startDownload = async (seasonNumber?: number, episodeNumber?: number) => {
+    if (!title) return;
+    const pendingKey =
+      seasonNumber && episodeNumber ? `ep:${seasonNumber}:${episodeNumber}` : "movie";
+    setDownloadPending(pendingKey);
     try {
       const accessRes = await fetch(apiUrl(`/api/movies/${encodeURIComponent(title.slug)}/access`), {
         cache: "no-store",
         credentials: "same-origin",
       });
-      const access = (await accessRes.json()) as {
+      const access = (await accessRes.json().catch(() => ({}))) as {
         canDownload?: boolean;
-        canStore?: boolean;
         buyUrl?: string;
       };
-      const allowed = action === "download" ? access.canDownload : access.canStore;
-      if (!allowed) {
-        setToast("Te llevamos a la tienda de películas…");
+      if (!access.canDownload) {
         window.location.href = access.buyUrl || "/shop/peliculas";
         return;
       }
-      if (action === "download") {
-        const dlParams = new URLSearchParams({ check: "1" });
-        if (playSeason) dlParams.set("s", String(playSeason));
-        if (playEpisode) dlParams.set("e", String(playEpisode));
-        const res = await fetch(
-          apiUrl(`/api/movies/${encodeURIComponent(title.slug)}/download?${dlParams.toString()}`),
-          { cache: "no-store", credentials: "same-origin" },
-        );
-        let data = (await res.json().catch(() => ({}))) as {
-          ok?: boolean;
-          url?: string;
-          embed?: boolean;
-          pending?: boolean;
-          error?: string;
-          buyUrl?: string;
-          message?: string;
-          job?: { status?: string; message?: string; progress?: number; error?: string };
-        };
-        if (res.status === 403 && data.buyUrl) {
-          window.location.href = data.buyUrl;
-          return;
-        }
-        if (!res.ok) {
-          setToast(data.message || t("downloadNoSource"));
-          return;
-        }
-        if (data.pending) {
-          setStoreMessage(data.job?.message || "Preparando descarga…");
-          let finished = false;
-          for (let i = 0; i < 240; i += 1) {
-            await new Promise((resolve) => window.setTimeout(resolve, 1500));
-            const poll = await fetch(apiUrl(`/api/movies/jobs/${encodeURIComponent(title.slug)}`), {
-              cache: "no-store",
-              credentials: "same-origin",
-            });
-            if (!poll.ok) continue;
-            const job = (await poll.json()) as {
-              status?: string;
-              message?: string;
-              progress?: number;
-              error?: string;
-            };
-            if (job.status === "done") {
-              finished = true;
-              break;
-            }
-            if (job.status === "error" || job.status === "paused") {
-              setStoreMessage(job.message || job.error || t("downloadNoSource"));
-              return;
-            }
-            setStoreMessage(`${job.message || "Preparando descarga…"}${job.progress ? ` · ${job.progress}%` : ""}`);
-          }
-          if (!finished) {
-            setStoreMessage("La descarga sigue preparándose en segundo plano.");
-            return;
-          }
-          const retry = await fetch(
-            apiUrl(`/api/movies/${encodeURIComponent(title.slug)}/download?${dlParams.toString()}`),
-            { cache: "no-store", credentials: "same-origin" },
-          );
-          data = (await retry.json().catch(() => ({}))) as typeof data;
-          if (!retry.ok || !data.url) {
-            setToast(data.message || t("downloadNoSource"));
-            return;
-          }
-          setStoreMessage("");
-        }
-        if (!data.url) {
-          setToast(data.message || t("downloadNoSource"));
-          return;
-        }
-        if (data.embed) {
-          const link = document.createElement("a");
-          link.href = data.url;
-          link.target = "_blank";
-          link.rel = "noopener noreferrer";
-          document.body.appendChild(link);
-          link.click();
-          link.remove();
-          setToast("Abriendo enlace…");
-        } else {
-          window.location.href = data.url;
-        }
-        return;
+      const params = new URLSearchParams({ check: "1" });
+      if (seasonNumber && episodeNumber) {
+        params.set("s", String(seasonNumber));
+        params.set("e", String(episodeNumber));
       }
-      const res = await fetch(apiUrl(`/api/movies/${encodeURIComponent(title.slug)}/store`), {
-        method: "POST",
-        cache: "no-store",
-        credentials: "same-origin",
-        headers: { Accept: "application/json" },
-      });
+      const res = await fetch(
+        apiUrl(`/api/movies/${encodeURIComponent(title.slug)}/download?${params.toString()}`),
+        { cache: "no-store", credentials: "same-origin" },
+      );
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
+        url?: string;
         error?: string;
         message?: string;
         buyUrl?: string;
-        job?: { status?: string; message?: string; progress?: number; error?: string };
+        job?: { id?: string; status?: string; error?: string; message?: string };
       };
       if (res.status === 403 && data.buyUrl) {
         window.location.href = data.buyUrl;
         return;
       }
       if (!res.ok) {
-        setStoreMessage(data.message || t("storageNoSource"));
+        setToast(data.message || "No hay fuente descargable para este título.");
         return;
       }
-      const updateJob = (job: { status?: string; message?: string; progress?: number; error?: string }) => {
-        if (!job) return;
-        if (job.status === "done") {
-          setStoreMessage(t("storedMovie"));
-        } else if (job.status === "error" || job.status === "paused") {
-          setStoreMessage(job.message || job.error || t("storageNoSource"));
-        } else {
-          const pct = Number(job.progress || 0);
-          setStoreMessage(`${job.message || t("storingMovie")}${pct > 0 ? ` · ${pct}%` : ""}`);
-        }
-      };
-      updateJob(data.job || {});
-      if (data.job?.status && !["done", "error", "paused"].includes(data.job.status)) {
-        for (let i = 0; i < 180; i += 1) {
-          await new Promise((resolve) => window.setTimeout(resolve, 1500));
-          const poll = await fetch(apiUrl(`/api/movies/jobs/${encodeURIComponent(title.slug)}`), {
-            cache: "no-store",
-            credentials: "same-origin",
-          });
-          if (!poll.ok) continue;
-          const job = (await poll.json()) as { status?: string; message?: string; progress?: number; error?: string };
-          updateJob(job);
-          if (job.status === "done" || job.status === "error" || job.status === "paused") break;
-        }
+      if (data.url) {
+        triggerBrowserDownload(data.url);
+        return;
       }
+      if (data.job?.status === "error") {
+        setToast(data.job.message || "No se pudo preparar la descarga.");
+      }
+      await downloadsQuery.refetch();
     } catch {
-      setStoreMessage(t("storageNoSource"));
+      setToast("No se pudo iniciar la descarga.");
     } finally {
-      setMovieBusy("");
+      setDownloadPending("");
+    }
+  };
+
+  const startSeasonDownload = async (seasonNumber: number) => {
+    if (!title) return;
+    const pendingKey = `season:${seasonNumber}`;
+    setDownloadPending(pendingKey);
+    try {
+      const accessRes = await fetch(apiUrl(`/api/movies/${encodeURIComponent(title.slug)}/access`), {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      const access = (await accessRes.json().catch(() => ({}))) as {
+        canDownload?: boolean;
+        buyUrl?: string;
+      };
+      if (!access.canDownload) {
+        window.location.href = access.buyUrl || "/shop/peliculas";
+        return;
+      }
+      const res = await fetch(
+        apiUrl(`/api/movies/${encodeURIComponent(title.slug)}/download-season`),
+        {
+          method: "POST",
+          cache: "no-store",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ season: seasonNumber }),
+        },
+      );
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        message?: string;
+        buyUrl?: string;
+      };
+      if (res.status === 403 && data.buyUrl) {
+        window.location.href = data.buyUrl;
+        return;
+      }
+      if (!res.ok) {
+        setToast(data.message || "No se pudo iniciar la descarga de la temporada.");
+        return;
+      }
+      await downloadsQuery.refetch();
+    } catch {
+      setToast("No se pudo iniciar la descarga de la temporada.");
+    } finally {
+      setDownloadPending("");
     }
   };
 
@@ -541,7 +577,24 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
                 <Icon key={watchlist.has(title.slug) ? "check" : "plus"} name={watchlist.has(title.slug) ? "check" : "plus"} size={22} className="pd-icon-swap" />
               </button>
               {showDownloadButton ? (
-                <button type="button" className="pd-ghost-btn" onClick={() => void movieAction("download")} disabled={movieBusy === "download"} aria-label="Descargar" title="Descargar">
+                <button
+                  type="button"
+                  className="pd-ghost-btn"
+                  onClick={() =>
+                    void startDownload(
+                      title.type === "tv" ? playSeason : undefined,
+                      title.type === "tv" ? playEpisode : undefined,
+                    )
+                  }
+                  disabled={
+                    downloadPending ===
+                    (title.type === "tv" && playSeason && playEpisode
+                      ? `ep:${playSeason}:${playEpisode}`
+                      : "movie")
+                  }
+                  aria-label="Descargar"
+                  title={title.type === "tv" ? "Descargar episodio" : "Descargar"}
+                >
                   <Icon name="download" size={22} />
                 </button>
               ) : null}
@@ -570,6 +623,81 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
             Marcar vista
           </button>
         </div>
+
+        {downloadItems.length > 0 || downloadPending ? (
+          <section className="pd-downloads" aria-label="Descargas">
+            <div className="pd-downloads-head">
+              <span className="pd-downloads-title">
+                <Icon name="download" size={15} />
+                Descargas
+              </span>
+              <span className="pd-downloads-count">
+                {activeDownloads > 0 ? `${activeDownloads} en curso` : downloadPending ? "Iniciando…" : "Listas"}
+              </span>
+            </div>
+            <div className="pd-downloads-list">
+              {downloadItems.length === 0 && downloadPending ? (
+                <div className="pd-download-row">
+                  <div className="pd-download-main">
+                    <div className="pd-download-top">
+                      <strong>{title.title}</strong>
+                      <span>En cola</span>
+                    </div>
+                    <div className="pd-download-bar">
+                      <i style={{ transform: "scaleX(0.02)" }} />
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+              {downloadItems.map((item) => {
+                const label =
+                  item.season && item.episode
+                    ? `T${item.season} E${item.episode}${item.episodeName ? ` · ${item.episodeName}` : ""}`
+                    : item.title;
+                const statusLabel =
+                  item.status === "queued"
+                    ? "En cola"
+                    : item.status === "downloading"
+                      ? "Descargando"
+                      : item.status === "processing"
+                        ? "Empaquetando"
+                        : item.status === "done"
+                          ? "Listo"
+                          : item.status === "paused"
+                            ? "Pausado"
+                            : "Error";
+                const progress = Math.max(0, Math.min(100, Number(item.progress) || 0));
+                return (
+                  <div key={item.id} className={`pd-download-row is-${item.status}`}>
+                    <div className="pd-download-main">
+                      <div className="pd-download-top">
+                        <strong>{label}</strong>
+                        <span>
+                          {statusLabel}
+                          {item.status === "downloading" ? ` · ${progress}%` : ""}
+                        </span>
+                      </div>
+                      <div className="pd-download-bar" aria-hidden="true">
+                        <i style={{ transform: `scaleX(${progress / 100})` }} />
+                      </div>
+                      {item.message || item.error ? (
+                        <p className="pd-download-msg">
+                          {item.status === "error" ? item.message || item.error : item.message}
+                        </p>
+                      ) : null}
+                    </div>
+                    {item.status === "done" && item.url ? (
+                      <a className="btn btn-small btn-primary" href={item.url}>
+                        <Icon name="download" size={14} />
+                        Descargar
+                      </a>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
 
         <section className="pd-detail-content relative z-10 overflow-hidden rounded-2xl border-0 bg-gradient-to-t from-black via-black/90 to-transparent p-4 sm:p-6 lg:p-8">
           <div className="relative z-[1]">
@@ -710,6 +838,18 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
                   <button key={mode} type="button" className={`rounded-md px-2.5 py-1 capitalize ${episodeView === mode ? "bg-white text-black" : "text-white/50"}`} onClick={() => setEpisodeView(mode)}>{mode}</button>
                 ))}
               </div>
+              {showDownloadButton ? (
+                <button
+                  type="button"
+                  className="btn btn-small"
+                  onClick={() => void startSeasonDownload(season)}
+                  disabled={downloadPending === `season:${season}`}
+                  title="Descargar todos los episodios de esta temporada"
+                >
+                  <Icon name="download" size={14} />
+                  {downloadPending === `season:${season}` ? "Preparando…" : "Descargar temporada"}
+                </button>
+              ) : null}
             </div>
 
             {episodesQuery.isLoading ? (
@@ -735,9 +875,23 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
                       <p className="mt-1 line-clamp-2 text-[14px] leading-relaxed text-white/45">{episode.overview}</p>
                       <p className="mt-1 text-[13px] text-white/30">{episode.runtime ? `${episode.runtime} min` : ""}{episode.airDate ? ` · ${episode.airDate}` : ""}</p>
                     </div>
-                    <button type="button" className="self-center rounded-full bg-white/10 p-2 text-white/70 transition-colors hover:bg-white hover:text-black" onClick={() => { setSeason(season); router.replace(`/serie/${title.slug}?s=${season}&e=${episode.episodeNumber}&select=1`); }} aria-label={`Play episode ${episode.episodeNumber}`}>
-                      <Icon name="play" size={14} />
-                    </button>
+                    <div className="flex items-center gap-2 self-center">
+                      {showDownloadButton ? (
+                        <button
+                          type="button"
+                          className="rounded-full bg-white/10 p-2 text-white/70 transition-colors hover:bg-white hover:text-black"
+                          onClick={() => void startDownload(season, episode.episodeNumber)}
+                          disabled={downloadPending === `ep:${season}:${episode.episodeNumber}`}
+                          aria-label={`Descargar episodio ${episode.episodeNumber}`}
+                          title="Descargar episodio"
+                        >
+                          <Icon name="download" size={14} />
+                        </button>
+                      ) : null}
+                      <button type="button" className="rounded-full bg-white/10 p-2 text-white/70 transition-colors hover:bg-white hover:text-black" onClick={() => { setSeason(season); router.replace(`/serie/${title.slug}?s=${season}&e=${episode.episodeNumber}&select=1`); }} aria-label={`Play episode ${episode.episodeNumber}`}>
+                        <Icon name="play" size={14} />
+                      </button>
+                    </div>
                   </article>
                 ))}
               </div>
@@ -784,16 +938,19 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
 
       {trailerPresence.mounted ? (
         <Modal title={t("trailer")} subtitle={title.title} onClose={() => setTrailerOpen(false)} closing={trailerPresence.exiting}>
-          {title.trailerKey ? (
+          {bestTrailer ? (
             <iframe
+              key={`${bestTrailer.provider}-${bestTrailer.id}`}
               className="trailer-video"
-              src={`https://www.youtube.com/embed/${encodeURIComponent(title.trailerKey)}?autoplay=1&playsinline=1&rel=0`}
+              src={trailerEmbedUrl(bestTrailer, { mode: "modal" })}
               title={`Tráiler de ${title.title}`}
               allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
               allowFullScreen
               referrerPolicy="origin"
               style={{ width: "100%", aspectRatio: "16 / 9", border: 0 }}
             />
+          ) : trailerQuery.isLoading ? (
+            <p className="mono">{t("loading")}</p>
           ) : (
             <p className="mono">{t("trailerNotAvailable")}</p>
           )}
