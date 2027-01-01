@@ -98,7 +98,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </Providers>
         <script src="/busy.js" />
         <script type="module" src="/island/boot.js" />
-        <script src="/island/now-playing.js" defer />
+        {/* now-playing.js no se carga en ProxyHD: evita que la isla anuncie
+            "Reproduciendo vídeo" en películas, tráilers y Directo. El resto de
+            notificaciones de la isla (ProxyIsland / announcements) siguen activas. */}
         <script src="/announcements.js" defer />
         <script src="/session-guard.js" defer />
       </body>
