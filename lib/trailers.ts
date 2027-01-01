@@ -32,6 +32,7 @@ function scoreCandidate(
   title: string,
   year: number,
   language: "es" | "en",
+  isTv: boolean,
 ): number {
   const name = String(item.title || "");
   const normalized = normalize(name);
@@ -39,7 +40,11 @@ function scoreCandidate(
   const duration = Number(item.duration) || 0;
   if (duration < 15 || duration > 600) return -1;
   if (!/trailer|teaser|avance/i.test(name)) return -1;
-  if (/reaccion|reaction|review|analisis|escena|clip|entrevista|interview|making|featurette|gameplay|parodia|fan ?made|resumen|recap/i.test(normalized)) {
+  if (
+    /reaccion|reaction|review|analisis|escena|clip|entrevista|interview|making|featurette|gameplay|parodia|fan ?made|fan ?film|resumen|recap|lego|videojuego|video ?game|walkthrough|ps[45]|xbox|nintendo|\bdlc\b|minecraft|roblox|fortnite|multijugador|trailer del juego|game trailer|doblador|rumor|filtrado|concept trailer/i.test(
+      normalized,
+    )
+  ) {
     return -1;
   }
   const titleNorm = normalize(title);
@@ -47,18 +52,27 @@ function scoreCandidate(
   const matched = tokens.filter((token) => normalized.includes(token)).length;
   if (tokens.length && matched / tokens.length < 0.5) return -1;
   let score = tokens.length ? (matched / tokens.length) * 10 : 0;
-  if (year && name.includes(String(year))) score += 3;
+  const candidateYear = /\b(19|20)\d{2}\b/.exec(name)?.[0];
+  if (year) {
+    if (candidateYear === String(year)) score += 12;
+    else if (candidateYear && Number(candidateYear) !== year) score -= 12;
+  }
   const isSpanish = /espanol|castellano|\bes\b/i.test(normalized);
   const isEnglish = /ingles|english|\ben\b/i.test(normalized);
   if (language === "es") {
-    if (isSpanish) score += 8;
-    else if (isEnglish) score -= 2;
+    if (isSpanish) score += 5;
+    else if (isEnglish) score -= 1;
     else score += 1;
   } else if (isEnglish) {
-    score += 6;
+    score += 5;
   } else if (isSpanish) {
     score -= 1;
   }
+  if (isTv) {
+    if (/serie|temporada|season|hbo|netflix|disney|prime video|apple tv|teaser/i.test(normalized)) score += 5;
+    if (/pelicula|\bfilm\b/i.test(normalized)) score -= 4;
+  }
+  if (/\boficial\b|official/i.test(normalized)) score += 2;
   if (/\bhd\b|1080|4k/i.test(name)) score += 1;
   return score;
 }
@@ -68,6 +82,7 @@ async function searchDailymotion(
   title: string,
   year: number,
   language: "es" | "en",
+  isTv: boolean,
 ): Promise<TrailerSource[]> {
   try {
     const params = new URLSearchParams({
@@ -83,8 +98,8 @@ async function searchDailymotion(
     if (!response.ok) return [];
     const data = (await response.json()) as { list?: DailymotionVideo[] };
     const ranked = (data.list || [])
-      .map((item) => ({ item, score: scoreCandidate(item, title, year, language) }))
-      .filter((entry) => entry.score >= 5 && entry.item.id)
+      .map((item) => ({ item, score: scoreCandidate(item, title, year, language, isTv) }))
+      .filter((entry) => entry.score >= 6 && entry.item.id)
       .sort((a, b) => b.score - a.score)
       .slice(0, 4);
     return ranked.map(({ item }) => ({
@@ -117,10 +132,36 @@ export async function findTrailers(title: Title): Promise<TrailerSource[]> {
 
   const cleanTitle = title.title.replace(/[()[\]]/g, " ").replace(/\s+/g, " ").trim();
   const year = title.year ? ` ${title.year}` : "";
-  push(await searchDailymotion(`${cleanTitle}${year} trailer español`, title.title, title.year, "es"));
-  push(await searchDailymotion(`${cleanTitle}${year} tráiler castellano`, title.title, title.year, "es"));
+  const isTv = title.type === "tv";
+  const mediaWord = isTv ? "serie " : "";
+  push(
+    await searchDailymotion(
+      `${cleanTitle}${year} ${mediaWord}trailer español`,
+      title.title,
+      title.year,
+      "es",
+      isTv,
+    ),
+  );
+  push(
+    await searchDailymotion(
+      `${cleanTitle}${year} tráiler oficial`,
+      title.title,
+      title.year,
+      "es",
+      isTv,
+    ),
+  );
   if (!trailers.length) {
-    push(await searchDailymotion(`${cleanTitle}${year} trailer`, title.title, title.year, "en"));
+    push(
+      await searchDailymotion(
+        `${cleanTitle}${year} ${mediaWord}trailer`,
+        title.title,
+        title.year,
+        "en",
+        isTv,
+      ),
+    );
   }
 
   // Respaldo: YouTube (TMDB / KinoCheck), siempre después de Dailymotion.
