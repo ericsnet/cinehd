@@ -247,7 +247,7 @@ async function findBeamcubeSource(
     const source = await beamcubePlaySource(title, season, episode);
     if (!source) return null;
     if (source.type === "hls" || /\.m3u8(?:$|\?)/i.test(source.url)) {
-      return { kind: "hls", url: source.url, provider: "Beamcube" };
+      return { kind: "hls", url: source.url, provider: "Online 2" };
     }
     return null;
   } catch {

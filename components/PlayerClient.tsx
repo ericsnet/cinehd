@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Episode, FileStatus, SourceItem, Title } from "@/lib/types";
 import { apiUrl } from "@/lib/utils";
+import { BINGEAPI_ORIGIN, bingeApiPlayerUrl, isBingeApiUrl } from "@/lib/bingeapi";
 import {
   ensureServerStateHydrated,
   readProgress,
@@ -95,6 +96,7 @@ export function PlayerClient({
   const embedReadyRef = useRef(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const pendingSeekRef = useRef<number | null>(null);
+  const embedSeekAttemptsRef = useRef(0);
   const failedSourcesRef = useRef<Set<string>>(new Set());
 
   const season = Number(searchParams.get("s") || 1) || 1;
@@ -230,12 +232,20 @@ export function PlayerClient({
           { type: "vidarium", cmd: "seek", value: target },
           "*",
         );
+      } else if (isBingeApiUrl(selectedSource.url)) {
+        frame.contentWindow.postMessage(
+          { source: "bingeapi_player_command", command: "seek", value: target },
+          BINGEAPI_ORIGIN,
+        );
       }
     },
     [selectedSource],
   );
   const embedUrl = useMemo(() => {
     if (!selectedSource || !isEmbed || !stateReady) return "";
+    if (isBingeApiUrl(selectedSource.url)) {
+      return bingeApiPlayerUrl(selectedSource.url, type);
+    }
     try {
       const url = new URL(selectedSource.url);
       if (party) url.searchParams.set("party", party.slice(0, 120));
@@ -249,7 +259,7 @@ export function PlayerClient({
     } catch {
       return selectedSource.url;
     }
-  }, [selectedSource, isEmbed, party, getSavedEmbedProgress, stateReady]);
+  }, [selectedSource, isEmbed, party, getSavedEmbedProgress, stateReady, type]);
 
   const maybeSeekEmbed = useCallback(() => {
     // Si el iframe ya cambió de episodio pero la URL todavía no se ha
@@ -383,6 +393,7 @@ export function PlayerClient({
     embedTimeRef.current = 0;
     embedDurationRef.current = 0;
     embedReadyRef.current = false;
+    embedSeekAttemptsRef.current = 0;
     lastSavedRef.current = 0;
     setCurrentTime(0);
     setDuration(0);
@@ -547,11 +558,14 @@ export function PlayerClient({
       if (!frame || event.source !== frame.contentWindow) return;
       const fromVidarium = event.origin === "https://vidarium.st";
       const fromBeamcube = event.origin === "https://embed.beamcube.top";
-      if (!fromVidarium && !fromBeamcube) return;
+      const fromBinge = event.origin === BINGEAPI_ORIGIN;
+      if (!fromVidarium && !fromBeamcube && !fromBinge) return;
       const data = event.data as {
+        source?: string;
         type?: string;
         player?: string;
         event?: string;
+        info?: unknown;
         time?: number;
         duration?: number;
         season?: number;
@@ -560,6 +574,7 @@ export function PlayerClient({
       if (!data) return;
       if (fromVidarium && data.type !== "vidarium") return;
       if (fromBeamcube && data.player !== "beamcube") return;
+      if (fromBinge && data.source !== "bingeapi_player") return;
 
       const eventName = String(data.event || "");
       const errorEvent =
@@ -624,11 +639,25 @@ export function PlayerClient({
         return;
       }
 
-      const readyEvent = eventName === "ready" || eventName === "loadedmetadata";
+      const readyOnlyEvent = eventName === "ready" || eventName === "loadedmetadata";
+      const bingeReadyEvent =
+        fromBinge &&
+        !embedReadyRef.current &&
+        (eventName === "serverchange" ||
+          eventName === "duration" ||
+          eventName === "play" ||
+          eventName === "time" ||
+          eventName === "seek");
+      const readyEvent = readyOnlyEvent || bingeReadyEvent;
       if (!embedReadyRef.current && !readyEvent && !errorEvent) return;
 
-      const time = Number(data.time);
-      const duration = Number(data.duration);
+      let time = Number(data.time);
+      let duration = Number(data.duration);
+      if (fromBinge) {
+        if (eventName === "time" || eventName === "seek") time = Number(data.info);
+        else time = NaN;
+        duration = eventName === "duration" ? Number(data.info) : NaN;
+      }
       if (Number.isFinite(duration) && duration > 0) {
         embedDurationRef.current = duration;
         setDuration(duration);
@@ -641,7 +670,10 @@ export function PlayerClient({
         if (!waitingSeek && !zeroOnError) {
           embedTimeRef.current = time;
           setCurrentTime(time);
-          if (pending !== null && (eventName === "seeked" || Math.abs(time - pending) <= 5)) {
+          if (
+            pending !== null &&
+            (eventName === "seeked" || eventName === "seek" || Math.abs(time - pending) <= 5)
+          ) {
             pendingSeekRef.current = null;
           }
         }
@@ -649,8 +681,15 @@ export function PlayerClient({
 
       if (readyEvent) {
         embedReadyRef.current = true;
-        maybeSeekEmbed();
-        return;
+        if (fromBinge && pendingSeekRef.current !== null) {
+          if (embedSeekAttemptsRef.current < 4) {
+            embedSeekAttemptsRef.current += 1;
+            maybeSeekEmbed();
+          }
+        } else {
+          maybeSeekEmbed();
+        }
+        if (readyOnlyEvent) return;
       }
       if (errorEvent) {
         // Un error del iframe no debe borrar el último tiempo bueno: se guarda
@@ -660,7 +699,26 @@ export function PlayerClient({
           embedReadyRef.current = true;
           saveEmbedProgress(true);
         }
+        if (fromBinge) {
+          const info = String(data.info ?? "").toLowerCase();
+          if (
+            /(all servers|no sources|could not be found|not found|not available|unavailable|no streams)/.test(
+              info,
+            )
+          ) {
+            tryNextSource();
+          }
+        }
         return;
+      }
+      if (fromBinge && pendingSeekRef.current !== null && embedReadyRef.current) {
+        if (
+          (eventName === "time" || eventName === "duration" || eventName === "serverchange") &&
+          embedSeekAttemptsRef.current < 4
+        ) {
+          embedSeekAttemptsRef.current += 1;
+          maybeSeekEmbed();
+        }
       }
       if (eventName === "play") {
         setPlaying(true);
@@ -668,7 +726,7 @@ export function PlayerClient({
       } else if (eventName === "pause") {
         setPlaying(false);
         saveEmbedProgress(true);
-      } else if (eventName === "time" || eventName === "seeked") {
+      } else if (eventName === "time" || eventName === "seeked" || eventName === "seek") {
         if (title) {
           const totalDuration =
             Number.isFinite(duration) && duration > 0 ? duration : embedDurationRef.current;
@@ -699,6 +757,7 @@ export function PlayerClient({
     saveEmbedProgress,
     router,
     slug,
+    tryNextSource,
   ]);
 
   useEffect(() => {
@@ -946,9 +1005,18 @@ export function PlayerClient({
             title={`Reproductor de ${title.title}`}
             allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
             allowFullScreen
-            sandbox={`allow-scripts allow-same-origin allow-forms allow-presentation${allowPopups ? " allow-popups allow-popups-to-escape-sandbox" : ""}`}
+            sandbox={
+              isBingeApiUrl(embedUrl)
+                ? undefined
+                : `allow-scripts allow-same-origin allow-forms allow-presentation${allowPopups ? " allow-popups allow-popups-to-escape-sandbox" : ""}`
+            }
             referrerPolicy="origin"
-            onLoad={() => maybeSeekEmbed()}
+            onLoad={() => {
+              if (isBingeApiUrl(embedUrl) && embedSeekAttemptsRef.current < 4) {
+                embedSeekAttemptsRef.current += 1;
+              }
+              maybeSeekEmbed();
+            }}
           />
         ) : (
           <video

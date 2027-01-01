@@ -1363,11 +1363,35 @@ html.beta[data-ui="beta"] .live-page.live-locked-page {
 }
 
 .live-locked-copy {
-  max-width: 390px;
+  max-width: 400px;
   margin: 0;
   color: var(--live-muted);
   font-size: 14.5px;
   line-height: 1.6;
+}
+
+.live-locked-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 42px;
+  padding: 0 20px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: #fff;
+  color: #000;
+  font-size: 13.5px;
+  font-weight: 650;
+  text-decoration: none;
+  transition: background-color 0.16s ease, transform 0.16s ease;
+}
+
+.live-locked-cta:hover {
+  background: #e9e9ed;
+}
+
+.live-locked-cta:active {
+  transform: scale(0.97);
 }
 
 .live-locked-code {

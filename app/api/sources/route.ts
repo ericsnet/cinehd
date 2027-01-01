@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { findTitleByTmdbId } from "@/lib/store";
 import type { SourceItem } from "@/lib/types";
-import { canUseBeamcube, userFromRequest } from "@/lib/rights";
+import { canUseBeamcube, canUseBingeApi, userFromRequest } from "@/lib/rights";
 import { beamcubeEmbedUrl, beamcubeHasDirectSource } from "@/lib/beamcube";
+import { bingeApiEmbedUrl } from "@/lib/bingeapi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -72,6 +73,27 @@ export async function GET(request: Request) {
       score: 80,
       language: "Inglés",
     });
+  }
+
+  if (canUseBingeApi(user)) {
+    const bingeTitle =
+      title ||
+      (Number.isFinite(numeric) && numeric > 0
+        ? { type: type === "tv" ? ("tv" as const) : ("movie" as const), tmdbId: numeric }
+        : null);
+    if (bingeTitle) {
+      sources.push({
+        source: "Online 3",
+        kind: "Embed",
+        url: bingeApiEmbedUrl(
+          bingeTitle,
+          type === "tv" ? season || 1 : undefined,
+          type === "tv" ? episode || 1 : undefined,
+        ),
+        score: 85,
+        language: "Inglés",
+      });
+    }
   }
 
   return NextResponse.json(sources, { headers: { "Cache-Control": "no-store" } });

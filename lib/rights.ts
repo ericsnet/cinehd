@@ -82,9 +82,23 @@ export function canUseBeamcube(user: ProxyHdUser): boolean {
   return hasNoAds(user);
 }
 
-// TV en directo: de momento solo puede verlo el creador.
+export function canUseBingeApi(user: ProxyHdUser): boolean {
+  return hasNoAds(user);
+}
+
+function hasActiveFeature(user: ProxyHdUser, key: string): boolean {
+  const db = readFeatures();
+  const entry = db.features?.[user.username]?.[key];
+  if (entry?.grantedAt) {
+    if (!entry.expiresAt || new Date(entry.expiresAt).getTime() > Date.now()) return true;
+  }
+  const trial = db.trials?.[user.username]?.[key];
+  return Boolean(trial?.until && new Date(trial.until).getTime() > Date.now());
+}
+
+// TV en directo: creador o suscripción activa de Directo.
 export function canWatchLiveTv(user: ProxyHdUser): boolean {
-  return isCreator(user);
+  return isCreator(user) || hasActiveFeature(user, "live_tv");
 }
 
 // Los usuarios de pago y el creador no ven anuncios (sin popups). Admin y
@@ -98,14 +112,7 @@ export function allowProviderPopups(user: ProxyHdUser, slug: string): boolean {
 }
 
 export function hasMovieFeature(user: ProxyHdUser, key: string): boolean {
-  const db = readFeatures();
-  const entry = db.features?.[user.username]?.[key];
-  if (entry?.grantedAt) {
-    if (!entry.expiresAt || new Date(entry.expiresAt).getTime() > Date.now()) return true;
-  }
-  const trial = db.trials?.[user.username]?.[key];
-  if (trial?.until && new Date(trial.until).getTime() > Date.now()) return true;
-  return false;
+  return hasActiveFeature(user, key);
 }
 
 export function canMovieRight(

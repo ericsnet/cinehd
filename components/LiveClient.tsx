@@ -805,13 +805,17 @@ export function LiveClient({ allowed }: { allowed: boolean }) {
           </span>
           <p className="live-kicker">
             <i className="live-dot" aria-hidden="true" />
-            Canal privado
+            Suscripción requerida
           </p>
           <h1 className="page-title">{t("liveTv")}</h1>
           <p className="live-locked-copy">
-            La señal de TV en directo todavía no está abierta. Solo el creador puede sintonizarla por ahora.
+            La TV en directo está disponible con la suscripción de Directo o con el plan que incluye
+            Sin anuncios + Directo.
           </p>
-          <span className="live-locked-code">Acceso anticipado · Solo creador</span>
+          <a className="live-locked-cta" href="/shop/peliculas">
+            Ver planes
+          </a>
+          <span className="live-locked-code">Canales españoles · Favoritos · Guía</span>
         </section>
       </main>
     );
