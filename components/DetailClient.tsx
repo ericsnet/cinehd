@@ -624,9 +624,9 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
 
         <div className="pd-detail-secondary mb-4 flex flex-wrap items-center gap-2">
           {progress ? (
-            <button type="button" className="pd-secondary-btn" onClick={() => { removeProgress(title.slug); setToast("Has dejado de ver este título."); }} title="Dejar de ver">
+            <button type="button" className="pd-secondary-btn" onClick={() => { removeProgress(title.slug); setToast("Quitado de Continuar."); }} title={t("removeFromContinue")}>
               <Icon name="close" size={15} />
-              Dejar de ver
+              {t("removeFromContinue")}
             </button>
           ) : null}
           <button type="button" className="pd-secondary-btn" onClick={markWatched} title="Marcar vista">

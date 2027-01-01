@@ -307,8 +307,15 @@ export function PlayerClient({
   const showControls = useCallback(() => {
     setControlsVisible(true);
     window.clearTimeout(hideTimerRef.current);
+    if (isEmbed) return;
     hideTimerRef.current = window.setTimeout(() => setControlsVisible(false), 3000);
-  }, []);
+  }, [isEmbed]);
+
+  useEffect(() => {
+    if (!isEmbed) return;
+    window.clearTimeout(hideTimerRef.current);
+    setControlsVisible(true);
+  }, [isEmbed]);
 
   const saveNow = useCallback(
     (force = false) => {
@@ -335,7 +342,7 @@ export function PlayerClient({
 
   const saveEmbedProgress = useCallback(
     (force = false) => {
-      if (!title || !embedReadyRef.current) return;
+      if (!title) return;
       const time = embedTimeRef.current;
       if (!Number.isFinite(time) || time <= 0) return;
       const now = Date.now();
@@ -384,10 +391,15 @@ export function PlayerClient({
     const onVisibility = () => {
       if (document.visibilityState === "hidden") flushProgress();
     };
+    const onOffline = () => flushProgress();
     window.addEventListener("pagehide", flushProgress);
+    window.addEventListener("beforeunload", flushProgress);
+    window.addEventListener("offline", onOffline);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       window.removeEventListener("pagehide", flushProgress);
+      window.removeEventListener("beforeunload", flushProgress);
+      window.removeEventListener("offline", onOffline);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [isEmbed, saveEmbedProgress, saveNow]);
@@ -702,8 +714,7 @@ export function PlayerClient({
         // Un error del iframe no debe borrar el último tiempo bueno: se guarda
         // antes de que el reproductor se quede sin señal.
         setPlaying(false);
-        if (title && embedTimeRef.current > 0) {
-          embedReadyRef.current = true;
+        if (title) {
           saveEmbedProgress(true);
         }
         if (fromBinge) {
@@ -1037,7 +1048,14 @@ export function PlayerClient({
         )}
 
         <div className="player-top">
-          <Link href={detailHref} aria-label={t("viewDetail")}>
+          <Link
+            href={detailHref}
+            aria-label={t("viewDetail")}
+            onClick={() => {
+              saveEmbedProgress(true);
+              saveNow(true);
+            }}
+          >
             <Icon name="arrowLeft" size={17} />
             <span>{t("viewDetail")}</span>
           </Link>
@@ -1057,12 +1075,13 @@ export function PlayerClient({
             type="button"
             className="player-top-link"
             onClick={() => {
-              if (title) removeProgress(title.slug);
+              saveEmbedProgress(true);
+              saveNow(true);
               router.push(detailHref);
             }}
           >
             <Icon name="close" size={15} />
-            <span>{t("stopWatching")}</span>
+            <span>{t("exitPlayer")}</span>
           </button>
           {selectedSource && !isEmbed ? (
             <a
