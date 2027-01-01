@@ -42,10 +42,13 @@ export interface LiveGuideSlot {
 }
 
 interface ChannelsEntry {
+  version?: number;
   at: number;
   channels: LiveChannelInternal[];
   epgUrl: string;
 }
+
+const CHANNELS_VERSION = 3;
 
 interface EpgEntry {
   at: number;
@@ -88,7 +91,22 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 function labelForCategory(token: string): string {
   const key = token.trim().toLowerCase();
+  if (!key || key === "undefined" || key === "unknown") return "";
   return CATEGORY_LABELS[key] || token.trim();
+}
+
+// El nombre del canal va tras la primera coma que queda fuera de comillas.
+// Los user-agent del playlist pueden incluir comas ("... KHTML, like Gecko").
+function splitExtinfBody(body: string): { attrPart: string; rawName: string } {
+  let inQuotes = false;
+  for (let index = 0; index < body.length; index += 1) {
+    const char = body[index];
+    if (char === '"') inQuotes = !inQuotes;
+    else if (char === "," && !inQuotes) {
+      return { attrPart: body.slice(0, index), rawName: body.slice(index + 1).trim() };
+    }
+  }
+  return { attrPart: body, rawName: "" };
 }
 
 function ensureDataDir(): void {
@@ -124,10 +142,9 @@ function parsePlaylist(text: string): { channels: LiveChannelInternal[]; epgUrl:
     }
     if (line.startsWith("#EXTINF:")) {
       const body = line.slice("#EXTINF:".length);
-      const comma = body.indexOf(",");
-      const attrPart = comma >= 0 ? body.slice(0, comma) : body;
-      const rawName = comma >= 0 ? body.slice(comma + 1).trim() : "";
+      const { attrPart, rawName: parsedName } = splitExtinfBody(body);
       const attrs = parseAttrs(attrPart);
+      const rawName = parsedName;
       pending = {
         tvgId: (attrs["tvg-id"] || "").trim(),
         logo: (attrs["tvg-logo"] || "").trim(),
@@ -163,14 +180,16 @@ function parsePlaylist(text: string): { channels: LiveChannelInternal[]; epgUrl:
     }
     const geoBlocked = /geo[- ]?blocked/.test(flags);
     const not24h = /not 24\/7/.test(flags);
-    const quality = rawName.match(/\((\d{3,4}p)\)/i)?.[1];
+    const quality = rawName.match(/\((\d{3,4}[pi])\)/i)?.[1];
     const name =
       rawName
         .replace(/\s*\[[^\]]*\]\s*/g, " ")
-        .replace(/\s*\(\d{3,4}p\)\s*/i, " ")
+        .replace(/\s*\(\d{3,4}[pi]\)\s*/i, " ")
         .replace(/\s+/g, " ")
         .trim() || rawName.trim();
-    const categories = Array.from(new Set(groupTokens.map(labelForCategory)));
+    const categories = Array.from(
+      new Set(groupTokens.map(labelForCategory).filter(Boolean)),
+    );
     const category = categories[0] || "Otros";
     const id = crypto.createHash("sha1").update(`${url}|${name}`).digest("hex").slice(0, 12);
     const isDirectFile = /\.(?:mp4|webm|mov|mkv)(?:$|\?)/i.test(url);
@@ -205,6 +224,7 @@ function readChannelsDisk(): ChannelsEntry | null {
     const parsed = JSON.parse(fs.readFileSync(CHANNELS_FILE, "utf8")) as ChannelsEntry;
     if (!parsed || !Array.isArray(parsed.channels)) return null;
     return {
+      version: Number(parsed.version) || 0,
       at: Number(parsed.at) || 0,
       epgUrl: typeof parsed.epgUrl === "string" ? parsed.epgUrl : "",
       channels: parsed.channels.filter((item) => item && item.id && item.url && item.name),
@@ -233,7 +253,12 @@ async function loadChannels(): Promise<ChannelsEntry> {
     if (!response.ok) throw new Error(`playlist ${response.status}`);
     const parsed = parsePlaylist(await response.text());
     if (!parsed.channels.length) throw new Error("playlist vacía");
-    const entry: ChannelsEntry = { at: Date.now(), channels: parsed.channels, epgUrl: parsed.epgUrl };
+    const entry: ChannelsEntry = {
+      version: CHANNELS_VERSION,
+      at: Date.now(),
+      channels: parsed.channels,
+      epgUrl: parsed.epgUrl,
+    };
     channelsCache = entry;
     writeChannelsDisk(entry);
     return entry;
@@ -258,7 +283,11 @@ export async function getLiveChannels(): Promise<{
     channelsLoadedFromDisk = true;
     channelsCache = channelsCache || readChannelsDisk();
   }
-  if (channelsCache && Date.now() - channelsCache.at < CHANNELS_TTL) {
+  if (
+    channelsCache &&
+    channelsCache.version === CHANNELS_VERSION &&
+    Date.now() - channelsCache.at < CHANNELS_TTL
+  ) {
     return { channels: channelsCache.channels, epgUrl: channelsCache.epgUrl, updatedAt: channelsCache.at };
   }
   if (!channelsPromise) {

@@ -12,7 +12,7 @@ export default async function LivePage() {
   return (
     <Suspense
       fallback={
-        <main className="live-page">
+        <main className="page-wrap page-main live-page">
           <div className="live-loading">Sintonizando…</div>
         </main>
       }

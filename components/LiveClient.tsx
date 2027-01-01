@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { apiUrl } from "@/lib/utils";
@@ -109,22 +109,84 @@ function formatClock(value: number): string {
   }
 }
 
+function programProgressFor(program: LiveProgram | null, nowMs: number): number {
+  if (!program || nowMs <= 0 || program.stop <= program.start) return 0;
+  return Math.max(0, Math.min(100, ((nowMs - program.start) / (program.stop - program.start)) * 100));
+}
+
+const FEATURED_NAMES = [
+  "la 1",
+  "la 2",
+  "antena 3",
+  "telecinco",
+  "cuatro",
+  "lasexta",
+  "24h",
+  "teledeporte",
+  "clan",
+  "neox",
+  "nova",
+  "mega",
+  "fdf",
+  "energy",
+  "divinity",
+  "dmax",
+  "atreseries",
+  "real madrid tv",
+];
+
+function pickFeatured(channels: LiveChannel[]): LiveChannel[] {
+  const chosen: LiveChannel[] = [];
+  const used = new Set<string>();
+  for (const wanted of FEATURED_NAMES) {
+    if (chosen.length >= 8) break;
+    const exact = channels.find((channel) => normalize(channel.name) === wanted);
+    const partial =
+      exact ||
+      channels.find((channel) => {
+        const name = normalize(channel.name);
+        if (!name.startsWith(`${wanted} `)) return false;
+        // Evita variantes territoriales o internacionales si existe algo mejor.
+        return !/\b(canarias|catalunya|cataluna|internacional|europe|europa|mobil|móvil)\b/.test(name);
+      });
+    const picked = partial || channels.find((channel) => normalize(channel.name).startsWith(`${wanted} `));
+    if (picked && !used.has(picked.id)) {
+      used.add(picked.id);
+      chosen.push(picked);
+    }
+  }
+  if (chosen.length < 6) {
+    for (const channel of channels) {
+      if (chosen.length >= 8) break;
+      if (used.has(channel.id)) continue;
+      if (!channel.categories.some((label) => label === "General" || label === "Noticias")) continue;
+      used.add(channel.id);
+      chosen.push(channel);
+    }
+  }
+  return chosen;
+}
+
 function ChannelLogo({ channel, size = "md" }: { channel: LiveChannel; size?: "sm" | "md" }) {
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const showImage = Boolean(channel.logo) && !failed;
+  const hasLogo = showImage && loaded;
   return (
-    <span className={`live-logo live-logo-${size}`} aria-hidden="true">
-      {channel.logo && !failed ? (
+    <span className={`live-logo live-logo-${size}${hasLogo ? " has-logo" : ""}`} aria-hidden="true">
+      <span className="live-logo-fallback">{initialsOf(channel.name)}</span>
+      {showImage ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={apiUrl(channel.logo)}
+          src={apiUrl(channel.logo || "")}
           alt=""
           loading="lazy"
           decoding="async"
+          className={loaded ? "is-loaded" : undefined}
+          onLoad={() => setLoaded(true)}
           onError={() => setFailed(true)}
         />
-      ) : (
-        <span className="live-logo-fallback">{initialsOf(channel.name)}</span>
-      )}
+      ) : null}
     </span>
   );
 }
@@ -145,13 +207,18 @@ function LivePlayer({
   const videoRef = useRef<HTMLVideoElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const hlsRef = useRef<HlsInstance | null>(null);
+  const hideTimerRef = useRef<number | null>(null);
+  const hiddenAtDownRef = useRef(false);
+  const nativeHlsRef = useRef(false);
   const [status, setStatus] = useState<"loading" | "playing" | "error">("loading");
   const [message, setMessage] = useState("");
   const [playing, setPlaying] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
   const [levels, setLevels] = useState<HlsLevel[]>([]);
   const [level, setLevel] = useState(-1);
   const [fullscreen, setFullscreen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const controlsTimeout = 3200;
 
   useEffect(() => {
     const video = videoRef.current;
@@ -166,6 +233,7 @@ function LivePlayer({
     let hls: HlsInstance | null = null;
     let networkRetries = 0;
     let mediaRetries = 0;
+    nativeHlsRef.current = false;
     setStatus("loading");
     setMessage("");
     setPlaying(false);
@@ -178,6 +246,20 @@ function LivePlayer({
       setStatus("error");
       setMessage(text);
       setPlaying(false);
+    };
+
+    const startPlayback = () => {
+      const result = video.play();
+      if (result && typeof result.catch === "function") {
+        result.catch(() => {
+          if (destroyed) return;
+          // Autoplay bloqueado (p. ej. tras activar el sonido): deja el
+          // reproductor listo con los controles visibles para pulsar play.
+          setStatus("playing");
+          setPlaying(false);
+          setControlsVisible(true);
+        });
+      }
     };
 
     if (channel.hls) {
@@ -205,10 +287,16 @@ function LivePlayer({
                 name: item.name,
               })),
             );
-            void video.play().catch(() => {});
+            startPlayback();
           });
           instance.on(HlsCtor.Events.ERROR, (_event, data) => {
             if (destroyed || !data?.fatal) return;
+            const details = String(data.details || "");
+            const manifestError = details.startsWith("manifestLoad") || details === "manifestParsingError";
+            if (manifestError) {
+              fail("No se pudo conectar con la señal de este canal.");
+              return;
+            }
             if (data.type === "networkError" && networkRetries < 2) {
               networkRetries += 1;
               try {
@@ -230,15 +318,16 @@ function LivePlayer({
           return;
         }
         if (video.canPlayType("application/vnd.apple.mpegurl")) {
+          nativeHlsRef.current = true;
           video.src = url;
-          void video.play().catch(() => {});
+          startPlayback();
           return;
         }
         fail("Este navegador no puede reproducir HLS.");
       })();
     } else {
       video.src = url;
-      void video.play().catch(() => {});
+      startPlayback();
     }
 
     return () => {
@@ -258,6 +347,44 @@ function LivePlayer({
     document.addEventListener("fullscreenchange", onFs);
     return () => document.removeEventListener("fullscreenchange", onFs);
   }, []);
+
+  const clearHideTimer = useCallback(() => {
+    if (hideTimerRef.current != null) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleHide = useCallback(
+    function schedule() {
+      clearHideTimer();
+      if (status !== "playing" || !playing) return;
+      hideTimerRef.current = window.setTimeout(() => {
+        hideTimerRef.current = null;
+        const active = document.activeElement as HTMLElement | null;
+        const keyboardFocus =
+          Boolean(active) && Boolean(shellRef.current?.contains(active as Node)) && Boolean(active?.matches(":focus-visible"));
+        if (keyboardFocus) {
+          schedule();
+          return;
+        }
+        setControlsVisible(false);
+      }, controlsTimeout);
+    },
+    [clearHideTimer, controlsTimeout, playing, status],
+  );
+
+  const revealControls = useCallback(() => {
+    setControlsVisible(true);
+    scheduleHide();
+  }, [scheduleHide]);
+
+  useEffect(() => {
+    setControlsVisible(true);
+    scheduleHide();
+  }, [scheduleHide]);
+
+  useEffect(() => () => clearHideTimer(), [clearHideTimer]);
 
   const togglePlay = useCallback(() => {
     const video = videoRef.current;
@@ -284,10 +411,73 @@ function LivePlayer({
     }
   };
 
+  const onSurfacePointerDown = () => {
+    if (!controlsVisible) {
+      hiddenAtDownRef.current = true;
+      window.setTimeout(() => {
+        hiddenAtDownRef.current = false;
+      }, 600);
+    }
+    revealControls();
+  };
+
+  const onSurfacePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "touch") return;
+    revealControls();
+  };
+
+  const onVideoClick = () => {
+    if (hiddenAtDownRef.current) {
+      hiddenAtDownRef.current = false;
+      return;
+    }
+    if (status !== "playing") return;
+    togglePlay();
+  };
+
+  const onShellKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget) return;
+    revealControls();
+    if (status !== "playing") return;
+    if (event.key === " " || event.key === "k" || event.key === "K") {
+      event.preventDefault();
+      togglePlay();
+    } else if (event.key === "m" || event.key === "M") {
+      event.preventDefault();
+      onMutedChange(!muted);
+    } else if (event.key === "f" || event.key === "F") {
+      event.preventDefault();
+      void toggleFullscreen();
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      onPrev();
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      onNext();
+    }
+  };
+
+  const controlsHidden = status === "playing" && !controlsVisible;
   const unmuteLabel = "Activar sonido";
 
   return (
-    <div ref={shellRef} className="live-player">
+    <div
+      ref={shellRef}
+      className="live-player"
+      data-status={status}
+      data-playing={playing ? "true" : "false"}
+      data-controls={controlsHidden ? "hidden" : "visible"}
+      role="region"
+      aria-label={`Reproductor de ${channel.name}`}
+      tabIndex={0}
+      onPointerDownCapture={onSurfacePointerDown}
+      onPointerMove={onSurfacePointerMove}
+      onPointerCancel={() => {
+        hiddenAtDownRef.current = false;
+      }}
+      onKeyDown={onShellKeyDown}
+      onFocus={revealControls}
+    >
       <div className="live-player-stage">
         {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
         <video
@@ -296,15 +486,18 @@ function LivePlayer({
           playsInline
           autoPlay
           muted={muted}
-          onClick={togglePlay}
+          onClick={onVideoClick}
           onPlaying={() => {
             setStatus("playing");
             setPlaying(true);
           }}
           onPause={() => setPlaying(false)}
           onError={() => {
-            if (!channel.hls) setStatus("error");
-            setMessage("No se pudo cargar la señal.");
+            if (!channel.hls || nativeHlsRef.current) {
+              setStatus("error");
+              setMessage("No se pudo cargar la señal.");
+              setPlaying(false);
+            }
           }}
         />
 
@@ -313,22 +506,28 @@ function LivePlayer({
             <i aria-hidden="true" />
             En directo
           </span>
-          <span className="live-player-name">{channel.name}</span>
-          {channel.quality ? <span className="live-chip">{channel.quality}</span> : null}
-          {channel.geoBlocked ? <span className="live-chip live-chip-warn">Geo-bloqueado</span> : null}
+          <span className="live-player-name" title={channel.name}>
+            {channel.name}
+          </span>
+          {channel.quality || channel.geoBlocked ? (
+            <span className="live-player-tags">
+              {channel.quality ? <span className="live-chip">{channel.quality}</span> : null}
+              {channel.geoBlocked ? <span className="live-chip live-chip-warn">Geo-bloqueado</span> : null}
+            </span>
+          ) : null}
         </div>
 
         {status === "loading" ? (
           <div className="live-player-state" role="status">
             <span className="live-spinner" aria-hidden="true" />
-            <span>Conectando con la señal…</span>
+            <span className="live-state-copy">Conectando con la señal…</span>
           </div>
         ) : null}
 
         {status === "error" ? (
           <div className="live-player-state is-error" role="alert">
             <strong>Sin señal</strong>
-            <span>{message || "Este canal no está disponible ahora mismo."}</span>
+            <span className="live-state-copy">{message || "Este canal no está disponible ahora mismo."}</span>
             <div className="live-player-state-actions">
               <button type="button" className="live-btn live-btn-primary" onClick={() => setReloadKey((value) => value + 1)}>
                 Reintentar
@@ -340,69 +539,77 @@ function LivePlayer({
           </div>
         ) : null}
 
-        {muted && status !== "error" ? (
-          <button type="button" className="live-unmute" onClick={unmute}>
-            <Icon name="volume" size={16} />
-            {unmuteLabel}
-          </button>
-        ) : null}
+        {status === "playing" ? (
+          <>
+            {muted ? (
+              <button type="button" className="live-unmute" onClick={unmute}>
+                <Icon name="volume" size={16} />
+                {unmuteLabel}
+              </button>
+            ) : null}
 
-        <div className="live-player-controls">
-          <button type="button" className="live-ctrl" onClick={onPrev} aria-label="Canal anterior" title="Canal anterior">
-            <Icon name="chevronLeft" size={18} />
-          </button>
-          <button
-            type="button"
-            className="live-ctrl live-ctrl-main"
-            onClick={togglePlay}
-            aria-label={playing ? "Pausa" : "Reproducir"}
-            title={playing ? "Pausa" : "Reproducir"}
-          >
-            <Icon key={playing ? "pause" : "play"} name={playing ? "pause" : "play"} size={18} className="pd-icon-swap" />
-          </button>
-          <button type="button" className="live-ctrl" onClick={onNext} aria-label="Canal siguiente" title="Canal siguiente">
-            <Icon name="chevronRight" size={18} />
-          </button>
-          <span className="live-spacer" />
-          {levels.length > 1 ? (
-            <Select
-              variant="field"
-              ariaLabel="Calidad"
-              value={String(level)}
-              onChange={(next) => {
-                const value = Number(next);
-                setLevel(value);
-                if (hlsRef.current) hlsRef.current.currentLevel = value;
-              }}
-              options={[
-                { value: "-1", label: "Auto" },
-                ...levels.map((item, index) => ({
-                  value: String(index),
-                  label: item.height ? `${item.height}p` : `${Math.round((item.bitrate || 0) / 1000)} kbps`,
-                })),
-              ]}
-              className="live-quality"
-            />
-          ) : null}
-          <button
-            type="button"
-            className="live-ctrl"
-            onClick={() => onMutedChange(!muted)}
-            aria-label={muted ? "Activar sonido" : "Silenciar"}
-            title={muted ? "Activar sonido" : "Silenciar"}
-          >
-            <Icon key={muted ? "mute" : "volume"} name={muted ? "mute" : "volume"} size={17} className="pd-icon-swap" />
-          </button>
-          <button
-            type="button"
-            className="live-ctrl"
-            onClick={() => void toggleFullscreen()}
-            aria-label={fullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
-            title={fullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
-          >
-            <Icon name={fullscreen ? "fullscreenExit" : "fullscreen"} size={17} />
-          </button>
-        </div>
+            <div className="live-player-controls">
+              <div className="live-controls-group">
+                <button type="button" className="live-ctrl" onClick={onPrev} aria-label="Canal anterior" title="Canal anterior">
+                  <Icon name="chevronLeft" size={18} />
+                </button>
+                <button
+                  type="button"
+                  className="live-ctrl live-ctrl-main"
+                  onClick={togglePlay}
+                  aria-label={playing ? "Pausa" : "Reproducir"}
+                  title={playing ? "Pausa" : "Reproducir"}
+                >
+                  <Icon key={playing ? "pause" : "play"} name={playing ? "pause" : "play"} size={18} className="pd-icon-swap" />
+                </button>
+                <button type="button" className="live-ctrl" onClick={onNext} aria-label="Canal siguiente" title="Canal siguiente">
+                  <Icon name="chevronRight" size={18} />
+                </button>
+              </div>
+              <span className="live-spacer" />
+              <div className="live-controls-group live-controls-right">
+                {levels.length > 1 ? (
+                  <Select
+                    variant="inline"
+                    ariaLabel="Calidad"
+                    value={String(level)}
+                    onChange={(next) => {
+                      const value = Number(next);
+                      setLevel(value);
+                      if (hlsRef.current) hlsRef.current.currentLevel = value;
+                    }}
+                    options={[
+                      { value: "-1", label: "Auto" },
+                      ...levels.map((item, index) => ({
+                        value: String(index),
+                        label: item.height ? `${item.height}p` : `${Math.round((item.bitrate || 0) / 1000)} kbps`,
+                      })),
+                    ]}
+                    className="live-quality"
+                  />
+                ) : null}
+                <button
+                  type="button"
+                  className="live-ctrl"
+                  onClick={() => onMutedChange(!muted)}
+                  aria-label={muted ? "Activar sonido" : "Silenciar"}
+                  title={muted ? "Activar sonido" : "Silenciar"}
+                >
+                  <Icon key={muted ? "mute" : "volume"} name={muted ? "mute" : "volume"} size={17} className="pd-icon-swap" />
+                </button>
+                <button
+                  type="button"
+                  className="live-ctrl"
+                  onClick={() => void toggleFullscreen()}
+                  aria-label={fullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
+                  title={fullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
+                >
+                  <Icon name={fullscreen ? "fullscreenExit" : "fullscreen"} size={17} />
+                </button>
+              </div>
+            </div>
+          </>
+        ) : null}
       </div>
     </div>
   );
@@ -420,12 +627,28 @@ export function LiveClient({ allowed }: { allowed: boolean }) {
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [muted, setMuted] = useState(true);
   const [nowMs, setNowMs] = useState(0);
+  const [lastId, setLastId] = useState("");
+  const stageRef = useRef<HTMLElement>(null);
+  const browserRef = useRef<HTMLElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setNowMs(Date.now());
     const timer = window.setInterval(() => setNowMs(Date.now()), 30_000);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (!allowed) return;
+    const syncLast = () => setLastId(readLiveLastChannel());
+    syncLast();
+    window.addEventListener("nodo:storage", syncLast);
+    window.addEventListener("storage", syncLast);
+    return () => {
+      window.removeEventListener("nodo:storage", syncLast);
+      window.removeEventListener("storage", syncLast);
+    };
+  }, [allowed]);
 
   const channelsQuery = useQuery<ChannelListResponse>({
     queryKey: ["live-channels"],
@@ -458,29 +681,44 @@ export function LiveClient({ allowed }: { allowed: boolean }) {
   );
 
   useEffect(() => {
-    if (!allowed || selectedId || !channels.length) return;
-    const last = readLiveLastChannel();
-    if (last && channels.some((channel) => channel.id === last)) {
-      router.replace(`/directo?c=${encodeURIComponent(last)}`, { scroll: false });
-    }
-  }, [allowed, channels, router, selectedId]);
-
-  useEffect(() => {
     if (!allowed || !selectedChannel) return;
     saveLiveLastChannel(selectedChannel.id);
+    setLastId(selectedChannel.id);
   }, [allowed, selectedChannel]);
 
-  const categories = useMemo(() => {
+  useEffect(() => {
+    if (!allowed || channelsQuery.isLoading || !selectedId || selectedChannel || !channels.length) return;
+    router.replace("/directo", { scroll: false });
+  }, [allowed, channels.length, channelsQuery.isLoading, router, selectedChannel, selectedId]);
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || !selectedChannel) return;
+    const row = list.querySelector<HTMLElement>(".live-row.is-active");
+    if (!row) return;
+    const listRect = list.getBoundingClientRect();
+    const rowRect = row.getBoundingClientRect();
+    if (rowRect.top < listRect.top + 4) {
+      list.scrollTop -= listRect.top + 4 - rowRect.top;
+    } else if (rowRect.bottom > listRect.bottom - 4) {
+      list.scrollTop += rowRect.bottom - (listRect.bottom - 4);
+    }
+  }, [selectedChannel]);
+
+  const categoryStats = useMemo(() => {
     const counts = new Map<string, number>();
     for (const channel of channels) {
       for (const label of channel.categories) {
+        if (!label) continue;
         counts.set(label, (counts.get(label) || 0) + 1);
       }
     }
     return Array.from(counts.entries())
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "es"))
-      .map(([label]) => label);
+      .map(([label, count]) => ({ label, count }));
   }, [channels]);
+
+  const categories = useMemo(() => categoryStats.map((item) => item.label), [categoryStats]);
 
   const filtered = useMemo(() => {
     const q = normalize(query.trim());
@@ -492,12 +730,57 @@ export function LiveClient({ allowed }: { allowed: boolean }) {
     });
   }, [category, channels, favorites.ids, onlyFavorites, query]);
 
+  const favoriteChannels = useMemo(() => {
+    const byId = new Map(channels.map((channel) => [channel.id, channel]));
+    return favorites.ids
+      .map((id) => byId.get(id))
+      .filter((channel): channel is LiveChannel => Boolean(channel));
+  }, [channels, favorites.ids]);
+
+  const lastChannel = useMemo(
+    () => channels.find((channel) => channel.id === lastId) || null,
+    [channels, lastId],
+  );
+
+  const featuredChannels = useMemo(() => pickFeatured(channels), [channels]);
+
+  const scrollToPlayer = useCallback(() => {
+    if (typeof window === "undefined") return;
+    if (!window.matchMedia("(max-width: 1024px)").matches) return;
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        stageRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+  }, []);
+
   const selectChannel = useCallback(
     (id: string) => {
       saveLiveLastChannel(id);
+      setLastId(id);
       router.replace(`/directo?c=${encodeURIComponent(id)}`, { scroll: false });
+      scrollToPlayer();
     },
-    [router],
+    [router, scrollToPlayer],
+  );
+
+  const clearFilters = useCallback(() => {
+    setQuery("");
+    setCategory("Todos");
+    setOnlyFavorites(false);
+  }, []);
+
+  const exploreCategory = useCallback(
+    (label: string) => {
+      setCategory(label);
+      setOnlyFavorites(false);
+      if (typeof window !== "undefined" && window.matchMedia("(max-width: 1024px)").matches) {
+        window.requestAnimationFrame(() => {
+          browserRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      }
+    },
+    [],
   );
 
   const currentIndex = selectedChannel
@@ -515,20 +798,20 @@ export function LiveClient({ allowed }: { allowed: boolean }) {
 
   if (!allowed) {
     return (
-      <main className="live-page live-locked-page">
+      <main className="page-wrap page-main live-page live-locked-page">
         <section className="live-locked">
-          <div className="live-locked-signal" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-            <Icon name="live" size={34} />
-          </div>
-          <p className="live-kicker">Canal privado · Acceso anticipado</p>
-          <h1>{t("liveTv")}</h1>
+          <span className="live-locked-icon" aria-hidden="true">
+            <Icon name="live" size={30} />
+          </span>
+          <p className="live-kicker">
+            <i className="live-dot" aria-hidden="true" />
+            Canal privado
+          </p>
+          <h1 className="page-title">{t("liveTv")}</h1>
           <p className="live-locked-copy">
             La señal de TV en directo todavía no está abierta. Solo el creador puede sintonizarla por ahora.
           </p>
-          <span className="live-locked-code">SEÑAL — SIN PERMISO</span>
+          <span className="live-locked-code">Acceso anticipado · Solo creador</span>
         </section>
       </main>
     );
@@ -537,93 +820,222 @@ export function LiveClient({ allowed }: { allowed: boolean }) {
   const slot = selectedChannel ? guide[selectedChannel.id] : undefined;
   const nowProgram = slot?.now || null;
   const nextProgram = slot?.next || null;
-  const programProgress =
-    nowProgram && nowMs > 0
-      ? Math.max(0, Math.min(100, ((nowMs - nowProgram.start) / (nowProgram.stop - nowProgram.start)) * 100))
-      : 0;
+  const programProgress = programProgressFor(nowProgram, nowMs);
+  const hasActiveFilter = Boolean(query.trim()) || onlyFavorites || category !== "Todos";
+  const countLabel = channelsQuery.isLoading
+    ? "Cargando…"
+    : channelsQuery.isError && channels.length === 0
+      ? "Sin conexión"
+      : `${channels.length} ${channels.length === 1 ? "canal" : "canales"}`;
+  const lastSlot = lastChannel ? guide[lastChannel.id] : undefined;
+  const featuredTitle = !lastChannel && favoriteChannels.length === 0 ? "Empieza por aquí" : "Canales destacados";
 
   return (
-    <main className="live-page">
+    <main className="page-wrap page-main live-page">
       <header className="live-head">
-        <div>
-          <p className="live-kicker">TV en directo · España</p>
-          <h1>{t("liveTv")}</h1>
+        <div className="live-head-copy">
+          <p className="kicker">TV en directo · España</p>
+          <h1 className="page-title">{t("liveTv")}</h1>
         </div>
         <div className="live-head-meta">
           <span className="live-badge live-badge-head">
             <i aria-hidden="true" />
             En emisión
           </span>
-          <span className="live-count">{channels.length} canales</span>
+          <span className="live-count">{countLabel}</span>
         </div>
       </header>
 
       <div className="live-layout">
-        <section className="live-stage-column" aria-label="Reproductor de TV en directo">
+        <section ref={stageRef} className="live-stage-column" aria-label="Reproductor de TV en directo">
           {selectedChannel ? (
-            <LivePlayer
-              key={selectedChannel.id}
-              channel={selectedChannel}
-              muted={muted}
-              onMutedChange={setMuted}
-              onPrev={() => zap(-1)}
-              onNext={() => zap(1)}
-            />
-          ) : (
-            <div className="live-player live-player-empty">
-              <div className="live-player-stage">
-                <div className="live-empty">
-                  <span className="live-empty-icon">
-                    <Icon name="live" size={30} />
-                  </span>
-                  <strong>Elige un canal para sintonizar</strong>
-                  <span>Selecciona una señal de la lista o usa el último canal que viste.</span>
-                </div>
-              </div>
-            </div>
-          )}
+            <>
+              <LivePlayer
+                key={selectedChannel.id}
+                channel={selectedChannel}
+                muted={muted}
+                onMutedChange={setMuted}
+                onPrev={() => zap(-1)}
+                onNext={() => zap(1)}
+              />
 
-          <div className="live-now-card">
-            <div className="live-now-head">
-              <span className="live-kicker">{selectedChannel ? selectedChannel.name : "Sin canal"}</span>
-              {nowProgram ? (
-                <span className="live-now-time">
-                  {formatClock(nowProgram.start)} — {formatClock(nowProgram.stop)}
-                </span>
-              ) : null}
-            </div>
-            {selectedChannel ? (
-              nowProgram ? (
-                <>
-                  <h2 className="live-now-title">{nowProgram.title}</h2>
-                  <div className="live-now-progress" aria-hidden="true">
-                    <i style={{ transform: `scaleX(${programProgress / 100})` }} />
+              <div className="live-now-card">
+                <div className="live-now-head">
+                  <div className="live-now-channel">
+                    <ChannelLogo channel={selectedChannel} size="sm" />
+                    <div className="live-now-info">
+                      <span className="live-kicker">Ahora · {selectedChannel.name}</span>
+                      <h2 className="live-now-title">
+                        {nowProgram ? nowProgram.title : "Sin guía disponible"}
+                      </h2>
+                    </div>
                   </div>
-                  <p className="live-next">
-                    <span className="live-next-tag">A continuación</span>
-                    {nextProgram ? (
-                      <>
-                        <strong>{nextProgram.title}</strong>
-                        <span>{formatClock(nextProgram.start)}</span>
-                      </>
-                    ) : (
-                      <span>Sin más programación en la guía.</span>
-                    )}
-                  </p>
-                </>
-              ) : (
-                <p className="live-no-guide">Sin guía para este canal.</p>
-              )
-            ) : (
-              <p className="live-no-guide">Selecciona un canal para ver qué están emitiendo.</p>
-            )}
-          </div>
+                  {nowProgram ? (
+                    <span className="live-now-time">
+                      {formatClock(nowProgram.start)} – {formatClock(nowProgram.stop)}
+                    </span>
+                  ) : null}
+                </div>
+
+                <div
+                  className="live-now-progress"
+                  role="progressbar"
+                  aria-label="Progreso del programa actual"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(programProgress)}
+                >
+                  <i style={{ transform: `scaleX(${programProgress / 100})` }} />
+                </div>
+
+                <p className="live-next">
+                  <span className="live-next-tag">A continuación</span>
+                  {nextProgram ? (
+                    <>
+                      <strong>{nextProgram.title}</strong>
+                      <span className="live-next-time">{formatClock(nextProgram.start)}</span>
+                    </>
+                  ) : (
+                    <span>{nowProgram ? "Sin más programación en la guía." : "No hay guía disponible para este canal."}</span>
+                  )}
+                </p>
+              </div>
+            </>
+          ) : (
+            <section className="live-landing" aria-label="Elegir un canal">
+              <div className="live-landing-intro">
+                <p className="live-kicker">
+                  <i className="live-dot" aria-hidden="true" />
+                  En directo
+                </p>
+                <h2>Elige un canal para empezar</h2>
+                <p>
+                  Canales españoles en emisión. Marca tus favoritos con el corazón y vuelve a ellos cuando quieras.
+                </p>
+              </div>
+
+              {lastChannel ? (
+                <button type="button" className="live-resume" onClick={() => selectChannel(lastChannel.id)}>
+                  <ChannelLogo channel={lastChannel} size="md" />
+                  <span className="live-resume-main">
+                    <span className="live-resume-tag">Último canal</span>
+                    <strong>{lastChannel.name}</strong>
+                    <span className="live-resume-sub">
+                      {lastSlot?.now ? lastSlot.now.title : lastChannel.category}
+                    </span>
+                  </span>
+                  <span className="live-resume-play" aria-hidden="true">
+                    <Icon name="play" size={16} fill="currentColor" />
+                  </span>
+                </button>
+              ) : null}
+
+              {favoriteChannels.length > 0 ? (
+                <div className="live-landing-block">
+                  <div className="live-landing-block-head">
+                    <h3>Favoritos</h3>
+                    <span>{favoriteChannels.length}</span>
+                  </div>
+                  <div className="live-pick-grid">
+                    {favoriteChannels.slice(0, 6).map((channel) => {
+                      const channelSlot = guide[channel.id];
+                      return (
+                        <button
+                          type="button"
+                          key={channel.id}
+                          className="live-pick"
+                          onClick={() => selectChannel(channel.id)}
+                        >
+                          <ChannelLogo channel={channel} size="sm" />
+                          <span className="live-pick-main">
+                            <strong>{channel.name}</strong>
+                            <span>{channelSlot?.now ? channelSlot.now.title : channel.category}</span>
+                          </span>
+                          <span className="live-pick-play" aria-hidden="true">
+                            <Icon name="play" size={12} fill="currentColor" />
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="live-landing-block">
+                <div className="live-landing-block-head">
+                  <h3>{channelsQuery.isLoading ? "Canales destacados" : featuredTitle}</h3>
+                  {!channelsQuery.isLoading && featuredChannels.length > 0 ? (
+                    <span>{featuredChannels.length}</span>
+                  ) : null}
+                </div>
+                {channelsQuery.isLoading ? (
+                  <div className="live-pick-grid">
+                    {Array.from({ length: 6 }).map((_, index) => (
+                      <span className="live-pick-skeleton" key={index} aria-hidden="true" />
+                    ))}
+                  </div>
+                ) : channelsQuery.isError && channels.length === 0 ? (
+                  <div className="live-landing-error">
+                    <strong>No se pudo cargar la lista de canales</strong>
+                    <span>Comprueba la conexión e inténtalo de nuevo.</span>
+                    <button type="button" className="live-btn" onClick={() => void channelsQuery.refetch()}>
+                      Reintentar
+                    </button>
+                  </div>
+                ) : (
+                  <div className="live-pick-grid">
+                    {featuredChannels.map((channel) => {
+                      const channelSlot = guide[channel.id];
+                      return (
+                        <button
+                          type="button"
+                          key={channel.id}
+                          className="live-pick"
+                          onClick={() => selectChannel(channel.id)}
+                        >
+                          <ChannelLogo channel={channel} size="sm" />
+                          <span className="live-pick-main">
+                            <strong>{channel.name}</strong>
+                            <span>{channelSlot?.now ? channelSlot.now.title : channel.category}</span>
+                          </span>
+                          <span className="live-pick-play" aria-hidden="true">
+                            <Icon name="play" size={12} fill="currentColor" />
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {categoryStats.length > 0 ? (
+                <div className="live-landing-block">
+                  <div className="live-landing-block-head">
+                    <h3>Explorar por categoría</h3>
+                  </div>
+                  <div className="live-cat-grid">
+                    {categoryStats.slice(0, 8).map((item) => (
+                      <button
+                        type="button"
+                        key={item.label}
+                        className="live-chip-btn"
+                        onClick={() => exploreCategory(item.label)}
+                      >
+                        {item.label}
+                        <span className="live-chip-n">{item.count}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </section>
+          )}
         </section>
 
-        <aside className="live-browser" aria-label="Canales de TV en directo">
+        <aside ref={browserRef} className="live-browser" aria-label="Canales de TV en directo">
           <div className="live-browser-head">
             <h2>Canales</h2>
-            <span className="live-count">{filtered.length}</span>
+            <span className="live-count">{channelsQuery.isLoading ? "…" : filtered.length}</span>
           </div>
 
           <div className="live-search">
@@ -670,10 +1082,10 @@ export function LiveClient({ allowed }: { allowed: boolean }) {
             ))}
           </div>
 
-          <div className="live-list">
+          <div ref={listRef} className="live-list" role="list" aria-label="Lista de canales">
             {channelsQuery.isLoading ? (
               Array.from({ length: 8 }).map((_, index) => (
-                <div className="live-row live-row-skeleton" key={index}>
+                <div className="live-row live-row-skeleton" key={index} aria-hidden="true">
                   <span className="live-logo live-logo-md" />
                   <span className="live-row-main">
                     <i />
@@ -681,10 +1093,23 @@ export function LiveClient({ allowed }: { allowed: boolean }) {
                   </span>
                 </div>
               ))
+            ) : channelsQuery.isError && channels.length === 0 ? (
+              <div className="live-list-empty">
+                <strong>No se pudo cargar la lista</strong>
+                <span>Comprueba la conexión e inténtalo de nuevo.</span>
+                <button type="button" className="live-btn" onClick={() => void channelsQuery.refetch()}>
+                  Reintentar
+                </button>
+              </div>
             ) : filtered.length === 0 ? (
               <div className="live-list-empty">
                 <strong>Ningún canal coincide</strong>
                 <span>Prueba con otra categoría o búsqueda.</span>
+                {hasActiveFilter ? (
+                  <button type="button" className="live-btn" onClick={clearFilters}>
+                    Limpiar filtros
+                  </button>
+                ) : null}
               </div>
             ) : (
               filtered.map((channel) => {
@@ -706,11 +1131,13 @@ export function LiveClient({ allowed }: { allowed: boolean }) {
                       <ChannelLogo channel={channel} />
                       <span className="live-row-main">
                         <span className="live-row-name">
-                          {channel.name}
+                          <span className="live-row-title">{channel.name}</span>
                           {channel.quality ? <em>{channel.quality}</em> : null}
                         </span>
                         <span className="live-row-sub">
-                          {channelSlot?.now ? channelSlot.now.title : channel.category}
+                          {channelSlot?.now
+                            ? `${formatClock(channelSlot.now.start)} · ${channelSlot.now.title}`
+                            : channel.category}
                         </span>
                       </span>
                     </button>
