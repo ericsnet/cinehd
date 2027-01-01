@@ -118,17 +118,15 @@ export async function findTrailers(title: Title): Promise<TrailerSource[]> {
     push(await searchDailymotion(`${cleanTitle}${year} trailer`, title.title, title.year, "en"));
   }
 
-  // Respaldo: YouTube (TMDB / KinoCheck) solo si no hay Dailymotion.
-  if (!trailers.length) {
-    const youtubeKeys = title.trailerKeys?.length
-      ? title.trailerKeys
-      : title.trailerKey
-        ? [title.trailerKey]
-        : [];
-    for (const id of youtubeKeys) {
-      if (!id) continue;
-      push([{ provider: "youtube", id, lang: "es" }]);
-    }
+  // Respaldo: YouTube (TMDB / KinoCheck), siempre después de Dailymotion.
+  const youtubeKeys = title.trailerKeys?.length
+    ? title.trailerKeys
+    : title.trailerKey
+      ? [title.trailerKey]
+      : [];
+  for (const id of youtubeKeys) {
+    if (!id) continue;
+    push([{ provider: "youtube", id, lang: "es" }]);
   }
 
   if (cache.size >= 600) {
@@ -137,4 +135,47 @@ export async function findTrailers(title: Title): Promise<TrailerSource[]> {
   }
   cache.set(key, { at: Date.now(), trailers });
   return trailers;
+}
+
+const manifestCache = new Map<string, { at: number; url: string }>();
+const MANIFEST_TTL = 5 * 60 * 1000;
+
+export async function dailymotionManifest(id: string): Promise<string | null> {
+  const clean = String(id || "").replace(/[^a-zA-Z0-9]/g, "");
+  if (!clean) return null;
+  const hit = manifestCache.get(clean);
+  if (hit && Date.now() - hit.at < MANIFEST_TTL) return hit.url;
+  try {
+    const response = await fetch(
+      `https://www.dailymotion.com/player/metadata/video/${encodeURIComponent(clean)}`,
+      {
+        headers: {
+          Accept: "application/json",
+          "User-Agent": UA,
+          Referer: "https://www.dailymotion.com/",
+          Origin: "https://www.dailymotion.com",
+        },
+        signal: AbortSignal.timeout(8000),
+        cache: "no-store",
+      },
+    );
+    if (!response.ok) return null;
+    const data = (await response.json()) as {
+      qualities?: Record<string, Array<{ url?: string; type?: string }>>;
+    };
+    const candidates = Object.values(data.qualities || {}).flat();
+    const stream = candidates.find(
+      (item) => item?.url && /mpegurl|m3u8/i.test(`${item.type || ""} ${item.url}`),
+    );
+    const url = stream?.url ? String(stream.url) : "";
+    if (!url) return null;
+    if (manifestCache.size >= 300) {
+      const oldest = manifestCache.keys().next().value;
+      if (oldest !== undefined) manifestCache.delete(oldest);
+    }
+    manifestCache.set(clean, { at: Date.now(), url });
+    return url;
+  } catch {
+    return null;
+  }
 }

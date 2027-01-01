@@ -586,8 +586,13 @@ export async function safeRemoteFetch(
   throw new Error("too-many-redirects");
 }
 
-function rewriteLivePlaylist(text: string, baseUrl: string, basePath: string): string {
-  const proxyPrefix = `${basePath}/api/live/proxy?u=`;
+function rewriteLivePlaylist(
+  text: string,
+  baseUrl: string,
+  basePath: string,
+  proxyPath = "/api/live/proxy",
+): string {
+  const proxyPrefix = `${basePath}${proxyPath}?u=`;
   const toProxy = (value: string): string => {
     try {
       const absolute = new URL(value, baseUrl).toString();
@@ -615,14 +620,16 @@ export async function proxyLiveResponse(options: {
   range?: string | null;
   accept?: string | null;
   basePath: string;
+  proxyPath?: string;
+  referer?: string;
 }): Promise<Response> {
-  const { targetUrl, range, accept, basePath } = options;
+  const { targetUrl, range, accept, basePath, proxyPath = "/api/live/proxy", referer } = options;
   const headers: Record<string, string> = {
     "User-Agent": LIVE_UA,
     Accept: accept || "*/*",
   };
   try {
-    headers.Referer = `${new URL(targetUrl).origin}/`;
+    headers.Referer = referer || `${new URL(targetUrl).origin}/`;
   } catch {}
   if (range) headers.Range = range;
   let result: { response: Response; finalUrl: string };
@@ -646,7 +653,7 @@ export async function proxyLiveResponse(options: {
     /[?&](?:type|format|output)=m3u8/i.test(finalUrl);
   if (isPlaylist) {
     const text = await response.text();
-    const rewritten = rewriteLivePlaylist(text, finalUrl, basePath);
+    const rewritten = rewriteLivePlaylist(text, finalUrl, basePath, proxyPath);
     return new Response(rewritten, {
       status: 200,
       headers: {

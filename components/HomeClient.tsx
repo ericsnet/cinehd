@@ -15,7 +15,8 @@ import { RatingStar } from "./RatingStar";
 import { AsciiDust } from "./AsciiDust";
 import { TransitionLink } from "./TransitionLink";
 import { preloadImage } from "@/lib/motion";
-import { trailerEmbedUrl, type TrailerSource } from "@/lib/trailersShared";
+import type { TrailerSource } from "@/lib/trailersShared";
+import { TrailerPlayer } from "./TrailerPlayer";
 
 interface HeroScene {
   key: string;
@@ -29,10 +30,12 @@ function HeroLayer({
   scene,
   phase,
   onReady,
+  onTrailerError,
 }: {
   scene: HeroScene;
   phase: "in" | "out" | "trailer" | "out-trailer";
   onReady?: () => void;
+  onTrailerError?: () => void;
 }) {
   const hero = scene.hero;
   const seed = `${hero.type}-${hero.id}`;
@@ -40,16 +43,11 @@ function HeroLayer({
     if (!scene.trailer) return null;
     return (
       <div className={`pd-hero-layer ${phase === "trailer" ? "is-trailer" : "is-out-trailer"}`}>
-        <iframe
-          key={`${scene.trailer.provider}-${scene.trailer.id}`}
-          src={trailerEmbedUrl(scene.trailer, { mode: "background", muted: scene.muted })}
-          title={`Tráiler de ${hero.title}`}
-          allow="autoplay; encrypted-media; picture-in-picture"
-          allowFullScreen
-          referrerPolicy="origin"
-          tabIndex={-1}
-          onLoad={onReady}
-          style={{ position: "absolute", top: "50%", left: "50%", width: "100%", height: "56.25vw", minHeight: "100%", transform: "translate(-50%, -50%)", border: 0, pointerEvents: "none" }}
+        <TrailerPlayer
+          trailer={scene.trailer}
+          mode="background"
+          muted={scene.muted}
+          onError={phase === "trailer" ? onTrailerError : undefined}
         />
       </div>
     );
@@ -267,6 +265,7 @@ export function HomeClient() {
                 key={`trailer-${sceneKey}-${trailer.provider}-${trailer.id}`}
                 scene={{ ...liveScene!, trailer, muted, trailerVisible: true }}
                 phase="trailer"
+                onTrailerError={() => setTrailerIndex((index) => (index + 1) % Math.max(1, trailerList.length))}
               />
             ) : null}
             <div className="screen-shade" />

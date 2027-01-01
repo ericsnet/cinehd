@@ -223,6 +223,15 @@ export function Header() {
                 <kbd>/</kbd>
               </span>
             </button>
+            <a
+              href="/"
+              className="b-proxy-back"
+              aria-label="Volver a Proxy Web"
+              title="Volver a Proxy Web"
+            >
+              <Icon name="arrowLeft" size={16} />
+              <span className="b-proxy-back-words">Proxy Web</span>
+            </a>
             <button type="button" aria-label="Idioma / Language" title="Idioma / Language" onClick={() => setLang(lang === "es" ? "en" : "es")}>
               <span className="text-[12px] font-semibold">{lang.toUpperCase()}</span>
             </button>

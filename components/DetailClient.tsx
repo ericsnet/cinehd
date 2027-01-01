@@ -23,7 +23,8 @@ import {
   useWatchlist,
 } from "@/lib/client";
 import { translate } from "@/lib/i18n";
-import { trailerEmbedUrl, type TrailerSource } from "@/lib/trailersShared";
+import type { TrailerSource } from "@/lib/trailersShared";
+import { TrailerPlayer } from "./TrailerPlayer";
 import { Icon } from "./Icon";
 import { RatingStar } from "./RatingStar";
 import { Select } from "./Select";
@@ -72,6 +73,7 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
   const [expanded, setExpanded] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [trailerOpen, setTrailerOpen] = useState(false);
+  const [trailerFailedKey, setTrailerFailedKey] = useState("");
   const [toast, setToast] = useState("");
   const [season, setSeason] = useState(1);
   const seasonTouchedRef = useRef(false);
@@ -85,6 +87,10 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
   const [episodeView, setEpisodeView] = useState<"numbers" | "list" | "cards">("cards");
   const trailerPresence = usePresence(trailerOpen, 160);
   const sourcesPresence = usePresence(sourcesOpen, 180);
+
+  useEffect(() => {
+    setTrailerFailedKey("");
+  }, [trailerOpen, slug]);
 
   const titleQuery = useQuery<Title>({
     queryKey: ["title", slug],
@@ -371,10 +377,15 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
     : title.trailerKey
       ? [{ provider: "youtube" as const, id: title.trailerKey }]
       : [];
-  const trailerList: TrailerSource[] = trailerQuery.data?.trailers?.length
-    ? trailerQuery.data.trailers
-    : youtubeFallback;
-  const bestTrailer = trailerList[0] || null;
+  const trailerList: TrailerSource[] = trailerQuery.data
+    ? trailerQuery.data.trailers.length
+      ? trailerQuery.data.trailers
+      : youtubeFallback
+    : trailerQuery.isLoading
+      ? []
+      : youtubeFallback;
+  const activeTrailer =
+    trailerList.find((trailer) => `${trailer.provider}:${trailer.id}` !== trailerFailedKey) || null;
 
   const markWatched = () => {
     removeProgress(title.slug);
@@ -938,16 +949,14 @@ export function DetailClient({ type, slug }: { type: "movie" | "tv"; slug: strin
 
       {trailerPresence.mounted ? (
         <Modal title={t("trailer")} subtitle={title.title} onClose={() => setTrailerOpen(false)} closing={trailerPresence.exiting}>
-          {bestTrailer ? (
-            <iframe
-              key={`${bestTrailer.provider}-${bestTrailer.id}`}
-              className="trailer-video"
-              src={trailerEmbedUrl(bestTrailer, { mode: "modal" })}
-              title={`Tráiler de ${title.title}`}
-              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-              allowFullScreen
-              referrerPolicy="origin"
-              style={{ width: "100%", aspectRatio: "16 / 9", border: 0 }}
+          {activeTrailer ? (
+            <TrailerPlayer
+              key={`${activeTrailer.provider}-${activeTrailer.id}`}
+              trailer={activeTrailer}
+              mode="modal"
+              onError={() =>
+                setTrailerFailedKey(`${activeTrailer.provider}:${activeTrailer.id}`)
+              }
             />
           ) : trailerQuery.isLoading ? (
             <p className="mono">{t("loading")}</p>
