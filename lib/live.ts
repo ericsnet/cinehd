@@ -622,8 +622,17 @@ export async function proxyLiveResponse(options: {
   basePath: string;
   proxyPath?: string;
   referer?: string;
+  extraHeaders?: Record<string, string>;
 }): Promise<Response> {
-  const { targetUrl, range, accept, basePath, proxyPath = "/api/live/proxy", referer } = options;
+  const {
+    targetUrl,
+    range,
+    accept,
+    basePath,
+    proxyPath = "/api/live/proxy",
+    referer,
+    extraHeaders,
+  } = options;
   const headers: Record<string, string> = {
     "User-Agent": LIVE_UA,
     Accept: accept || "*/*",
@@ -631,6 +640,7 @@ export async function proxyLiveResponse(options: {
   try {
     headers.Referer = referer || `${new URL(targetUrl).origin}/`;
   } catch {}
+  if (extraHeaders) Object.assign(headers, extraHeaders);
   if (range) headers.Range = range;
   let result: { response: Response; finalUrl: string };
   try {
