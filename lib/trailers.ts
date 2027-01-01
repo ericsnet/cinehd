@@ -41,7 +41,7 @@ function scoreCandidate(
   if (duration < 15 || duration > 600) return -1;
   if (!/trailer|teaser|avance/i.test(name)) return -1;
   if (
-    /reaccion|reaction|review|analisis|escena|clip|entrevista|interview|making|featurette|gameplay|parodia|fan ?made|fan ?film|resumen|recap|lego|videojuego|video ?game|walkthrough|ps[45]|xbox|nintendo|\bdlc\b|minecraft|roblox|fortnite|multijugador|trailer del juego|game trailer|doblador|rumor|filtrado|concept trailer/i.test(
+    /reaccion|reaction|review|analisis|escena|clip|entrevista|interview|making|featurette|gameplay|parodia|fan ?made|fan ?film|resumen|recap|lego|videojuego|video ?game|walkthrough|ps[45]|playstation|xbox|nintendo|kinect|wii|\bdlc\b|minecraft|roblox|fortnite|multijugador|trailer del juego|game trailer|doblador|rumor|filtrado|concept trailer/i.test(
       normalized,
     )
   ) {
