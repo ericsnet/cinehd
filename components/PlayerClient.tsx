@@ -251,9 +251,15 @@ export function PlayerClient({
       if (party) url.searchParams.set("party", party.slice(0, 120));
       url.searchParams.set("color", "c9f24d");
       url.searchParams.set("autoplay", "1");
+      const saved = getSavedEmbedProgress();
+      const startAt = saved ? String(Math.floor(saved.time)) : "0";
       if (selectedSource.url.includes("beamcube.top")) {
-        const saved = getSavedEmbedProgress();
-        if (saved) url.searchParams.set("start", String(Math.floor(saved.time)));
+        // Posición explícita: evita que el reproductor use su propio progreso
+        // guardado y arrastre el tiempo del episodio anterior.
+        url.searchParams.set("start", startAt);
+      } else if (selectedSource.url.includes("vidarium.st")) {
+        // `t` desactiva su reanudación interna (localStorage) y fija el inicio.
+        url.searchParams.set("t", startAt);
       }
       return url.toString();
     } catch {
@@ -398,6 +404,7 @@ export function PlayerClient({
     setCurrentTime(0);
     setDuration(0);
     setPlaying(false);
+    setNextCountdown(null);
     const saved = getSavedEmbedProgress();
     pendingSeekRef.current = saved?.time ?? null;
     if (title && type === "tv") {
@@ -1093,9 +1100,10 @@ export function PlayerClient({
               <button
                 type="button"
                 className="btn btn-small btn-primary"
-                onClick={() =>
-                  router.push(playerUrl(season, nextEpisode.episodeNumber))
-                }
+                onClick={() => {
+                  setNextCountdown(null);
+                  router.push(playerUrl(season, nextEpisode.episodeNumber));
+                }}
               >
                 {t("play")}
               </button>
